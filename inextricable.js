@@ -1,0 +1,1432 @@
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+const EXCLUDED_BOOKS = new Set(['Numbers', 'Leviticus']);
+const MAX_VERSE = 400;
+const STEPS = 12;
+const EPOCH_UTC = Date.UTC(2024, 0, 1);
+const DAY_MS = 86400000;
+const PREFIX = 'ix.';
+const TYPE_FOLD = { '\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"', '\u2014': '-', '\u2013': '-' };
+const fold = (ch) => TYPE_FOLD[ch] || ch;
+
+const isInt = (v) => Number.isInteger(v) && Math.abs(v) < 1e12;
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+let pool = [];
+
+const read = (key, valid, fallback) => {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    if (raw === null) return fallback;
+    const value = JSON.parse(raw);
+    return valid(value) ? value : fallback;
+  } catch (err) {
+    return fallback;
+  }
+};
+const write = (key, value) => {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch (err) {}
+};
+
+const makeSeed = () => {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+};
+const isSeed = (v) => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+let seed = read('seed', isSeed, null);
+if (!seed) {
+  seed = makeSeed();
+  write('seed', seed);
+}
+
+const isStreak = (v) => v && isInt(v.count) && isInt(v.last) && v.count >= 0;
+const isBest = (v) => v && isNum(v.wpm) && isNum(v.acc);
+const isLight = (v) => v && isNum(v.total);
+const isTally = (v) => v && isInt(v.runs) && isInt(v.flawless) && isInt(v.chars) && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0));
+const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
+const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && isInt(m.c) && isInt(m.v));
+const isType = (v) => v && isInt(v.face) && v.face >= 0 && v.face < FACES.length && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
+const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && v.i < pool.length;
+const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
+const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace };
+
+const MASK64 = (1n << 64n) - 1n;
+const rng = (hex) => {
+  let state = BigInt('0x' + hex);
+  return () => {
+    state = (state + 0x9e3779b97f4a7c15n) & MASK64;
+    let z = state;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK64;
+    return z ^ (z >> 31n);
+  };
+};
+
+const dayNumber = (when = new Date()) =>
+  Math.floor((Date.UTC(when.getFullYear(), when.getMonth(), when.getDate()) - EPOCH_UTC) / DAY_MS);
+
+const flat = (data) => {
+  const pool = [];
+  for (const book of data.books || []) {
+    if (EXCLUDED_BOOKS.has(book.name)) continue;
+    for (const chapter of book.chapters || []) {
+      for (const verse of chapter.verses || []) {
+        const text = String(verse.text || '').replace(/\s+/g, ' ').trim();
+        if (!text || text.length > MAX_VERSE) continue;
+        pool.push({ book: book.name, chapter: chapter.chapter, verse: verse.verse, text });
+      }
+    }
+  }
+  return pool;
+};
+
+const shuffle = (count, hex) => {
+  const order = Array.from({ length: count }, (_, i) => i);
+  const next = rng(hex);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Number(next() % BigInt(i + 1));
+    const swap = order[i];
+    order[i] = order[j];
+    order[j] = swap;
+  }
+  return order;
+};
+
+const streak = read('streak', isStreak, { count: 0, last: 0 });
+const best = read('best', isBest, { wpm: 0, acc: 0 });
+const light = read('light', isLight, { total: 0 });
+const tally = read('tally', isTally, { runs: 0, flawless: 0, chars: 0, ms: 0, orbs: 0 });
+if (!isInt(tally.orbs)) tally.orbs = 0;
+
+const markDay = () => {
+  const d = dayNumber();
+  if (streak.last === d) return;
+  streak.count = streak.last === d - 1 ? streak.count + 1 : 1;
+  streak.last = d;
+  write('streak', streak);
+  paintStats();
+};
+const paintStats = () => {
+  $('stat-streak').textContent = streak.count > 0 ? streak.count + (streak.count === 1 ? ' day' : ' days') + ' walked' : 'No streak yet';
+  $('stat-best').textContent = best.wpm > 0 ? 'Best ' + Math.round(best.wpm) + ' WPM · ' + Math.round(best.acc) + '%' : 'No best yet';
+  $('stat-light').textContent = light.total > 0 ? 'Your Light · ' + Math.round(light.total).toLocaleString() : 'Your Light';
+};
+paintStats();
+
+const lightFor = (wpm, acc, errors) => {
+  const mult = errors === 0 ? 7 : acc >= 98 ? 1.3 : acc >= 95 ? 1.15 : acc >= 90 ? 1 : 0.7;
+  const points = Math.max(1, Math.round(wpm * mult));
+  const badges = [];
+  if (errors === 0) badges.push('Flawless');
+  if (wpm >= 60) badges.push('Swift');
+  else if (wpm >= 40) badges.push('Quick');
+  return { points, mult, badges };
+};
+const bankLight = (res, len) => {
+  const gain = lightFor(res.wpm, res.acc, res.errors);
+  light.total += gain.points;
+  tally.runs += 1;
+  if (res.errors === 0) tally.flawless += 1;
+  tally.chars += len;
+  tally.ms += res.ms;
+  write('light', light);
+  write('tally', tally);
+  paintStats();
+  return gain;
+};
+
+let bible = null;
+let order = [];
+let today = 0;
+let todayIndex = 0;
+
+const steps = () => Array.from({ length: STEPS }, (_, k) => pool[(todayIndex + k) % pool.length]);
+
+const typer = (host, text, opts) => {
+  const wrap = el('div', 'typing');
+  const textEl = el('div', 'type-text');
+  const cap = el('input', 'capture');
+  cap.type = 'text';
+  cap.autocapitalize = 'off';
+  cap.autocomplete = 'off';
+  cap.spellcheck = false;
+  const bar = el('div', 'progress');
+  const fill = el('i');
+  bar.append(fill);
+  wrap.append(textEl, cap, bar);
+  host.append(wrap);
+  const units = [...text];
+  const chars = units.map((c) => {
+    const span = el('span', 'ch', c);
+    textEl.append(span);
+    return span;
+  });
+  let idx = 0;
+  let errors = 0;
+  let started = 0;
+  let done = false;
+  const paint = () => {
+    for (let i = 0; i < chars.length; i++) {
+      chars[i].className = 'ch' + (i < idx ? ' ok' : '') + (i === idx && !done ? ' cur' : '');
+    }
+    fill.style.width = (idx / chars.length) * 100 + '%';
+  };
+  const flash = () => {
+    if (chars[idx]) chars[idx].className = 'ch cur err';
+    wrap.classList.add('shake');
+    setTimeout(() => wrap.classList.remove('shake'), 160);
+    setTimeout(() => {
+      if (!done) paint();
+    }, 140);
+  };
+  const finish = () => {
+    done = true;
+    paint();
+    const ms = Math.max(1, performance.now() - started);
+    opts.onDone({
+      wpm: text.length / 5 / (ms / 60000),
+      acc: (text.length / (text.length + errors)) * 100,
+      errors,
+      ms,
+      length: text.length
+    });
+  };
+  const feed = (raw) => {
+    for (const ch of raw) {
+      if (done || idx >= units.length) break;
+      if (ch === '\n' || ch === '\t' || ch === '\r') continue;
+      if (!started) started = performance.now();
+      if (ch === units[idx] || fold(ch) === fold(units[idx])) {
+        idx++;
+        paint();
+        if (opts.onProgress) opts.onProgress({ typed: idx, errors, started });
+        if (idx >= units.length) finish();
+      } else {
+        errors++;
+        if (opts.onProgress) opts.onProgress({ typed: idx, errors, started });
+        flash();
+      }
+    }
+  };
+  cap.addEventListener('input', () => {
+    const raw = cap.value;
+    cap.value = '';
+    feed(raw);
+  });
+  cap.addEventListener('keydown', (event) => {
+    if (event.key === 'Backspace') event.preventDefault();
+  });
+  wrap.addEventListener('click', () => cap.focus());
+  paint();
+  cap.focus();
+  return { focus: () => cap.focus() };
+};
+
+let advanceTimer = 0;
+const clearAdvance = () => {
+  if (advanceTimer) clearTimeout(advanceTimer);
+  advanceTimer = 0;
+};
+
+const countdown = (host, done) => {
+  const box = el('div', 'count');
+  const glyph = el('b', 'tick');
+  box.append(glyph);
+  host.append(box);
+  let n = 3;
+  const tick = () => {
+    glyph.textContent = n > 0 ? String(n) : 'GO';
+    glyph.classList.remove('tick');
+    void glyph.offsetWidth;
+    glyph.classList.add('tick');
+    if (n <= 0) {
+      advanceTimer = setTimeout(() => {
+        advanceTimer = 0;
+        box.remove();
+        done();
+      }, 420);
+      return;
+    }
+    n--;
+    advanceTimer = setTimeout(tick, 700);
+  };
+  tick();
+};
+
+let arcadeRaf = 0;
+let arcadeStop = null;
+let arcadeHold = null;
+const stopArcade = () => {
+  if (arcadeRaf) cancelAnimationFrame(arcadeRaf);
+  arcadeRaf = 0;
+  arcadeHold = null;
+  if (arcadeStop) {
+    const release = arcadeStop;
+    arcadeStop = null;
+    release();
+  }
+};
+
+const ARCADE_W = 480;
+const ARCADE_H = 360;
+const GRAV_TOP = 46;
+const GRAV_RUNNER = 26;
+const GRAV_RUN_W = 22;
+const GRAV_H = 150;
+const GRAV_W = 26;
+const FLIP_BASE = 45;
+const FLIP_STEP = 15;
+const FLIP_READY = 3.2;
+const ORB_LIGHT = 77;
+const ORB_R = 8;
+
+const hashRng = (key) => {
+  let state = (0x9e3779b9 ^ Math.imul(key, 2654435761)) >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+};
+
+const rounded = (ctx, x, y, w, h, r) => {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+};
+
+const fmtClock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+const gravityGuard = (level, target, beat, rnd) => {
+  const count = Math.max(1, Math.ceil((target - 0.45) / beat));
+  const chance = Math.min(0.85, 0.5 + level * 0.03);
+  const maxRun = 3;
+  const sides = [];
+  let side = rnd() < 0.5 ? 1 : -1;
+  let run = 0;
+  for (let k = 0; k < count; k++) {
+    if (k > 0 && (run >= maxRun || rnd() < chance)) {
+      side = -side;
+      run = 1;
+    } else {
+      run++;
+    }
+    sides.push(side);
+  }
+  const orbs = [];
+  for (let t = 0.45 + beat * 1.5; t < target; t += beat * 4) {
+    const k = Math.floor((t - 0.45) / beat);
+    const a = sides[Math.min(k, sides.length - 1)];
+    const b = sides[Math.min(k + 1, sides.length - 1)];
+    orbs.push({ t, side: a === b ? -a : a });
+  }
+  return { sides, orbs };
+};
+
+const arcadeGame = (host, level, onDone) => {
+  stopArcade();
+  host.replaceChildren();
+  const target = FLIP_BASE + FLIP_STEP * (level - 1);
+  const rnd = hashRng(today * 977 + level * 31 + (parseInt(seed.slice(0, 8), 16) % 7919));
+  const top = GRAV_TOP;
+  const bottom = ARCADE_H - GRAV_TOP;
+  const span = bottom - top;
+  const blockH = span - GRAV_H;
+  const beat = Math.max(0.55, 0.9 - level * 0.03);
+  const plan = gravityGuard(level, target, beat, rnd);
+
+  const head = el('div', 'arcade-head');
+  const scoreEl = el('b', '', 'Survive 0:00 / ' + fmtClock(target));
+  const orbEl = el('b', '', 'Orbs 0 / ' + plan.orbs.length);
+  const pips = el('span', 'pips');
+  const pipLife = el('i', 'pip', 'Life');
+  const pipMercy = el('i', 'pip', 'Mercy');
+  const pipGrace = el('i', 'pip', 'Grace');
+  pips.append(pipLife, pipMercy, pipGrace);
+  head.append(scoreEl, orbEl, pips);
+
+  const canvas = el('canvas', 'arcade');
+  canvas.width = ARCADE_W;
+  canvas.height = ARCADE_H;
+  const ctx = canvas.getContext('2d');
+  const tip = el('p', 'say');
+  const keycap = el('kbd', '', 'Space');
+  tip.append('Tap, click or', keycap, 'flips gravity. Gold orbs of light are worth 77 each.');
+  const board = el('div', 'arcade-wrap');
+  board.append(head, tip, canvas);
+  host.append(board);
+
+  const sky = ctx.createLinearGradient(0, 0, 0, ARCADE_H);
+  sky.addColorStop(0, '#0d1a20');
+  sky.addColorStop(1, '#0a1216');
+  const gatePaint = ctx.createLinearGradient(0, 0, 0, ARCADE_H);
+  gatePaint.addColorStop(0, '#c563a6');
+  gatePaint.addColorStop(1, '#7c3470');
+  const bodyPaint = ctx.createLinearGradient(0, 0, 0, ARCADE_H);
+  bodyPaint.addColorStop(0, '#3ee8d2');
+  bodyPaint.addColorStop(1, '#1aa896');
+  const railPaint = ctx.createLinearGradient(0, 0, ARCADE_W, 0);
+  railPaint.addColorStop(0, '#1d3a44');
+  railPaint.addColorStop(1, '#16303a');
+
+  const runner = { x: 96, w: GRAV_RUN_W, h: GRAV_RUNNER, side: 1, y: bottom - GRAV_RUNNER, target: bottom - GRAV_RUNNER };
+  const blocks = [];
+  const orbs = [];
+  const particles = [];
+  const stars = [];
+  for (let i = 0; i < 26; i++) {
+    stars.push({ x: rnd() * ARCADE_W, y: top + rnd() * span, r: 0.6 + rnd() * 1.2, k: 0.05 + rnd() * 0.1 });
+  }
+  let gateIdx = 0;
+  let spawn = 0.45;
+  let mercy = true;
+  let grace = true;
+  let life = true;
+  let ended = false;
+  let invuln = 0;
+  let shake = 0;
+  let pace = 1;
+  let paceHold = 0;
+  let last = 0;
+  let ready = FLIP_READY;
+  let running = false;
+  let elapsed = 0;
+  let goFlash = 0;
+  let lastSecond = -1;
+  let paused = false;
+  let got = 0;
+  let orbIdx = 0;
+  const started = performance.now();
+
+  const paintPips = () => {
+    pipLife.classList.toggle('spent', !life);
+    pipMercy.classList.toggle('spent', !mercy);
+    pipGrace.classList.toggle('spent', !grace);
+  };
+  paintPips();
+
+  const burst = (x, y, colour, n) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 60 + Math.random() * 220;
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, colour });
+    }
+  };
+
+  const take = (orb) => {
+    got += 1;
+    orbEl.textContent = 'Orbs ' + got + ' / ' + plan.orbs.length;
+    light.total += ORB_LIGHT;
+    tally.orbs += 1;
+    write('light', light);
+    write('tally', tally);
+    paintStats();
+    burst(orb.x, orb.y, 'rgba(230,185,92,.95)', 26);
+  };
+
+  const showEnd = (win) => {
+    const card = el('div', 'result');
+    card.append(el('b', '', win ? 'Crossing complete' : 'Life spent'));
+    card.append(el('span', '', win ? 'The clock ran out — the step is yours.' : 'The crossing is lost. Try again.'));
+    card.append(el('span', '', 'Orbs of light ' + got + ' of ' + plan.orbs.length));
+    const again = el('button', 'ghost', win ? 'To the checkpoint' : 'Cross again');
+    again.addEventListener('click', () => {
+      if (win) onDone();
+      else arcadeGame(host, level, onDone);
+    });
+    card.append(again);
+    host.replaceChildren();
+    host.append(card);
+  };
+
+  const end = (win) => {
+    ended = true;
+    stopArcade();
+    showEnd(win);
+  };
+
+  const flip = () => {
+    if (ended || !running || paused) return;
+    runner.side = -runner.side;
+    runner.target = runner.side === 1 ? bottom - GRAV_RUNNER : top;
+    burst(runner.x + runner.w / 2, runner.y + GRAV_RUNNER / 2, 'rgba(45,212,191,.9)', 8);
+  };
+
+  const strike = (block) => {
+    shake = 14;
+    burst(runner.x + runner.w / 2, runner.y + GRAV_RUNNER / 2, 'rgba(239,113,105,.95)', 26);
+    if (mercy) {
+      mercy = false;
+      paintPips();
+      invuln = 1.1;
+      tip.textContent = 'Mercy — you are restored.';
+      return;
+    }
+    if (grace) {
+      grace = false;
+      paintPips();
+      invuln = 1.2;
+      pace = 0.72;
+      paceHold = 1.8;
+      const seat = blocks.indexOf(block);
+      if (seat >= 0) blocks.splice(seat, 1);
+      burst(block.x + GRAV_W / 2, block.side === 1 ? bottom - blockH / 2 : top + blockH / 2, 'rgba(230,185,92,.95)', 30);
+      tip.textContent = 'Grace — undeserved favour, given freely.';
+      return;
+    }
+    life = false;
+    paintPips();
+    end(false);
+  };
+
+  const draw = (now) => {
+    ctx.clearRect(0, 0, ARCADE_W, ARCADE_H);
+    ctx.save();
+    if (shake > 0.4) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, ARCADE_W, ARCADE_H);
+
+    const speedNow = Math.min(430, 150 + level * 8 + elapsed * 2.4);
+    ctx.fillStyle = '#4f7c86';
+    for (const s of stars) {
+      s.x -= speedNow * s.k * 0.016;
+      if (s.x < -2) s.x = ARCADE_W + 2;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = railPaint;
+    ctx.fillRect(0, top - 8, ARCADE_W, 8);
+    ctx.fillRect(0, bottom, ARCADE_W, 8);
+    ctx.fillStyle = 'rgba(45,212,191,.5)';
+    ctx.fillRect(0, top - 9, ARCADE_W, 1.5);
+    ctx.fillRect(0, bottom + 8, ARCADE_W, 1.5);
+
+    for (const b of blocks) {
+      const y = b.side === 1 ? bottom - blockH : top;
+      ctx.save();
+      ctx.shadowColor = 'rgba(197,99,166,.55)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = gatePaint;
+      rounded(ctx, b.x, y, GRAV_W, blockH, 7);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#e6b95c';
+      rounded(ctx, b.x, b.side === 1 ? y - 4 : y + blockH - 2, GRAV_W, 6, 3);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(233,241,239,.14)';
+      rounded(ctx, b.x + 4, y + 6, 4, blockH - 12, 2);
+      ctx.fill();
+    }
+
+    for (const o of orbs) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(230,185,92,.85)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#f4d488';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, ORB_R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.beginPath();
+      ctx.arc(o.x - 2.4, o.y - 2.4, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const pulse = 0.55 + 0.45 * Math.sin((now - started) / 120);
+    ctx.globalAlpha = invuln > 0 ? pulse : 1;
+    ctx.save();
+    ctx.shadowColor = 'rgba(45,212,191,.75)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = bodyPaint;
+    rounded(ctx, runner.x, runner.y, runner.w, GRAV_RUNNER, 8);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#e6b95c';
+    rounded(ctx, runner.x + 5, runner.y + GRAV_RUNNER / 2 - 3, runner.w - 10, 6, 3);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
+      ctx.fillStyle = p.colour;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (!running) {
+      ctx.fillStyle = 'rgba(8,13,16,.6)';
+      ctx.fillRect(0, 0, ARCADE_W, ARCADE_H);
+      ctx.fillStyle = '#2dd4bf';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 92px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillText(String(Math.max(1, Math.ceil(ready))), ARCADE_W / 2, ARCADE_H / 2);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
+    } else if (goFlash > 0) {
+      ctx.globalAlpha = Math.min(1, goFlash * 2);
+      ctx.fillStyle = '#e6b95c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 72px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillText('GO', ARCADE_W / 2, ARCADE_H / 2);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  const step = (now) => {
+    if (ended) return;
+    if (!last) last = now;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (paused) {
+      arcadeRaf = requestAnimationFrame(step);
+      return;
+    }
+    if (!running) {
+      ready -= dt;
+      if (ready <= 0) {
+        ready = 0;
+        running = true;
+        goFlash = 0.55;
+      }
+      draw(now);
+      arcadeRaf = requestAnimationFrame(step);
+      return;
+    }
+    if (goFlash > 0) goFlash -= dt;
+    elapsed += dt;
+    const remain = Math.max(0, target - elapsed);
+    const sec = Math.ceil(remain);
+    if (sec !== lastSecond) {
+      lastSecond = sec;
+      scoreEl.textContent = 'Survive ' + fmtClock(remain) + ' / ' + fmtClock(target);
+    }
+    if (elapsed >= target) return end(true);
+    const speed = Math.min(430, 150 + level * 8 + elapsed * 2.4) * pace;
+    if (paceHold > 0) {
+      paceHold -= dt;
+      if (paceHold <= 0) pace = 1;
+    }
+    if (invuln > 0) invuln -= dt;
+    if (shake > 0) shake = Math.max(0, shake - dt * 60);
+    if (runner.y < runner.target) runner.y = Math.min(runner.target, runner.y + 1100 * dt);
+    else if (runner.y > runner.target) runner.y = Math.max(runner.target, runner.y - 1100 * dt);
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const b = blocks[i];
+      b.x -= speed * dt;
+      if (b.x + GRAV_W < 0) {
+        blocks.splice(i, 1);
+        continue;
+      }
+      if (invuln > 0) continue;
+      const by = b.side === 1 ? bottom - blockH : top;
+      const hit = runner.x + runner.w > b.x && runner.x < b.x + GRAV_W && runner.y + GRAV_RUNNER > by && runner.y < by + blockH;
+      if (hit) {
+        strike(b);
+        if (ended) return;
+      }
+    }
+    spawn -= dt;
+    if (spawn <= 0) {
+      if (gateIdx < plan.sides.length) {
+        blocks.push({ x: ARCADE_W + GRAV_W, side: plan.sides[gateIdx] });
+        gateIdx++;
+      }
+      spawn += beat;
+    }
+    while (orbIdx < plan.orbs.length && elapsed >= plan.orbs[orbIdx].t) {
+      const lane = plan.orbs[orbIdx].side;
+      orbs.push({ x: ARCADE_W + GRAV_W, y: lane === 1 ? bottom - GRAV_RUNNER / 2 : top + GRAV_RUNNER / 2 });
+      orbIdx++;
+    }
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const orb = orbs[i];
+      orb.x -= speed * dt;
+      if (orb.x + ORB_R < 0) {
+        orbs.splice(i, 1);
+        continue;
+      }
+      if (runner.x + runner.w > orb.x - ORB_R && runner.x < orb.x + ORB_R && runner.y + GRAV_RUNNER > orb.y - ORB_R && runner.y < orb.y + ORB_R) {
+        orbs.splice(i, 1);
+        take(orb);
+      }
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    draw(now);
+    arcadeRaf = requestAnimationFrame(step);
+  };
+
+  const onKey = (event) => {
+    if (paused) return;
+    if (event.key === ' ' || event.key === 'Enter' || event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      flip();
+    }
+  };
+  canvas.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    flip();
+  });
+  window.addEventListener('keydown', onKey);
+  arcadeStop = () => window.removeEventListener('keydown', onKey);
+  arcadeHold = (on) => {
+    paused = on;
+  };
+
+  arcadeRaf = requestAnimationFrame(step);
+};
+
+const saveWalk = () => write('walk', walk);
+
+let walk = read('walk', isWalk, null);
+
+const paintPath = () => {
+  const path = el('div', 'path');
+  for (let i = 0; i < STEPS; i++) {
+    const node = el('span', 'node' + (i < walk.step ? ' done' : '') + (i === walk.step && walk.step < STEPS ? ' cur' : ''));
+    path.append(node);
+  }
+  return path;
+};
+
+const rewardStrip = (res, gain, next, onNext) => {
+  const card = el('div', 'reward');
+  card.append(el('b', '', gain.badges.includes('Flawless') ? 'Verse typed — flawless' : 'Verse typed'));
+  card.append(el('div', 'gain', '+' + gain.points + ' Light'));
+  card.append(el('span', '', Math.round(res.wpm) + ' WPM · ' + Math.round(res.acc) + '% accuracy · ' + (res.ms / 1000).toFixed(1) + ' s'));
+  if (gain.badges.length) {
+    const row = el('div', 'badges');
+    gain.badges.forEach((name) => row.append(el('span', 'badge', name)));
+    card.append(row);
+  }
+  const go = el('button', 'pick', next);
+  go.addEventListener('click', onNext);
+  card.append(go);
+  return card;
+};
+
+const renderWalk = () => {
+  stopArcade();
+  clearAdvance();
+  door = 'walk';
+  paintDoors();
+  const stage = $('stage');
+  stage.hidden = false;
+  stage.replaceChildren();
+  stage.classList.remove('enter');
+  void stage.offsetWidth;
+  stage.classList.add('enter');
+  if (walk.step >= STEPS) {
+    const done = el('div', 'checkpoint');
+    done.append(el('b', '', 'The walk is complete'));
+    done.append(el('span', '', 'All twelve steps sealed. Return tomorrow for a new lamp.'));
+    const again = el('button', 'ghost', 'Walk it again');
+    again.addEventListener('click', () => {
+      walk = { day: today, step: 0, stage: 'type' };
+      saveWalk();
+      renderWalk();
+    });
+    const back = el('button', 'ghost', 'Back to the verse');
+    back.addEventListener('click', closeStage);
+    done.append(again, back);
+    stage.append(done);
+    return;
+  }
+  const list = steps();
+  const verse = list[walk.step];
+  const head = el('div', 'run-head');
+  head.append(el('b', '', 'Step ' + (walk.step + 1) + ' of ' + STEPS));
+  head.append(el('span', 'ref', verse.book + ' ' + verse.chapter + ':' + verse.verse));
+  stage.append(head, paintPath());
+  const slot = el('div');
+  stage.append(slot);
+  if (walk.stage === 'type') {
+    countdown(slot, () => {
+      slot.replaceChildren();
+      typer(slot, verse.text, {
+        onDone: (res) => {
+          markDay();
+          const gain = bankLight(res, verse.text.length);
+          walk.stage = 'way';
+          saveWalk();
+          slot.replaceChildren(rewardStrip(res, gain, 'Gravity Graces', renderWalk));
+        }
+      });
+    });
+  } else if (walk.stage === 'way') {
+    arcadeGame(slot, walk.step + 1, () => {
+      walk.stage = 'check';
+      saveWalk();
+      renderWalk();
+    });
+  } else {
+    const check = el('div', 'checkpoint');
+    check.append(el('b', '', 'Checkpoint ' + (walk.step + 1)));
+    check.append(el('span', '', 'Step sealed. Progress saved on this device.'));
+    const on = el('button', 'pick', walk.step + 1 < STEPS ? 'Walk on' : 'Finish the walk');
+    on.addEventListener('click', () => {
+      walk.step++;
+      walk.stage = walk.step >= STEPS ? 'done' : 'type';
+      saveWalk();
+      renderWalk();
+    });
+    check.append(on);
+    slot.append(check);
+  }
+};
+
+let door = '';
+const paintDoors = () => {
+  $('sprint-btn').classList.toggle('on', door === 'sprint');
+  $('walk-btn').classList.toggle('on', door === 'walk');
+  $('bible-btn').classList.toggle('on', door === 'bible');
+};
+
+const closeStage = () => {
+  stopArcade();
+  clearAdvance();
+  door = '';
+  paintDoors();
+  const stage = $('stage');
+  stage.hidden = true;
+  stage.replaceChildren();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const renderSprint = () => {
+  stopArcade();
+  clearAdvance();
+  door = 'sprint';
+  paintDoors();
+  const stage = $('stage');
+  stage.hidden = false;
+  stage.replaceChildren();
+  stage.classList.remove('enter');
+  void stage.offsetWidth;
+  stage.classList.add('enter');
+  const verse = pool[todayIndex];
+  const head = el('div', 'run-head');
+  head.append(el('b', '', 'Sprint'));
+  head.append(el('span', 'ref', verse.book + ' ' + verse.chapter + ':' + verse.verse));
+  const meter = el('span', 'right');
+  head.append(meter);
+  stage.append(head);
+  const slot = el('div');
+  stage.append(slot);
+  countdown(slot, () => {
+    slot.replaceChildren();
+    const run = typer(slot, verse.text, {
+      onProgress: (p) => {
+        const mins = Math.max(1, performance.now() - p.started) / 60000;
+        meter.textContent = Math.round(p.typed / 5 / mins) + ' WPM';
+      },
+      onDone: (res) => {
+        markDay();
+        const fresh = res.wpm > best.wpm;
+        if (fresh) {
+          best.wpm = res.wpm;
+          best.acc = res.acc;
+          write('best', best);
+          paintStats();
+        }
+        const gain = bankLight(res, verse.text.length);
+        run.focus && run.focus();
+        const card = el('div', 'result');
+        card.append(el('b', '', fresh ? 'New best' : 'Sprint complete'));
+        card.append(el('div', 'big', Math.round(res.wpm) + ' WPM'));
+        card.append(el('span', '', Math.round(res.acc) + '% accuracy · ' + (res.ms / 1000).toFixed(1) + ' s · +' + gain.points + ' Light'));
+        if (gain.badges.length) {
+          const row = el('div', 'badges');
+          gain.badges.forEach((name) => row.append(el('span', 'badge', name)));
+          card.append(row);
+        }
+        const again = el('button', 'ghost', 'Sprint again');
+        again.addEventListener('click', renderSprint);
+        const back = el('button', 'ghost', 'Back to the verse');
+        back.addEventListener('click', closeStage);
+        card.append(again, back);
+        stage.replaceChildren(card);
+      }
+    });
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const refOf = (m) => m.b + ' ' + m.c + ':' + m.v;
+const cleanName = (value, fallback) => {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return text ? text.slice(0, 80) : fallback;
+};
+
+const marks = read('marks', isMarks, []).map((m) => ({ b: m.b, c: m.c, v: m.v, n: cleanName(m.n, refOf(m)) }));
+
+const saveMarks = () => write('marks', marks);
+const findBook = (name) => ((bible && bible.books) || []).find((b) => b.name === name) || null;
+const findChapter = (book, chapter) => ((book && book.chapters) || []).find((c) => c.chapter === chapter) || null;
+const findVerse = (book, chapter, verse) => {
+  const ch = findChapter(book, chapter);
+  return ((ch && ch.verses) || []).find((v) => v.verse === verse) || null;
+};
+const verseAt = (name, chapter, verse) => findVerse(findBook(name), chapter, verse);
+const versesIn = (book) => (book.chapters || []).reduce((n, ch) => n + (ch.verses || []).length, 0);
+const isMarked = (b, c, v) => marks.some((m) => m.b === b && m.c === c && m.v === v);
+const markOf = (b, c, v) => marks.find((m) => m.b === b && m.c === c && m.v === v) || null;
+const todayVerse = () => pool[todayIndex] || null;
+let place = read('place', isPlace, null);
+const savePlace = () => write('place', place);
+const placeRef = () => {
+  if (!place) return '';
+  const book = findBook(place.b);
+  if (!book) return '';
+  return place.c && findChapter(book, place.c) ? book.name + ' ' + place.c : book.name;
+};
+const resumeTo = () => {
+  if (!place) return { mode: 'shelf' };
+  const book = findBook(place.b);
+  if (!book) return { mode: 'shelf' };
+  if (place.c && findChapter(book, place.c)) return { mode: 'chapter', book: book.name, chapter: place.c };
+  return { mode: 'book', book: book.name };
+};
+
+const FACES = [
+  ['Palatino', '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif'],
+  ['Georgia', 'Georgia,"Iowan Old Style",serif'],
+  ['Charter', '"Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif'],
+  ['Verdana', 'Verdana,"Segoe UI",Tahoma,sans-serif']
+];
+const SIZES = ['clamp(16px,1.9vw,19px)', 'clamp(18px,2.1vw,21px)', 'clamp(20px,2.4vw,25px)', 'clamp(23px,2.8vw,29px)'];
+const typePref = read('type', isType, { face: 0, size: 1 });
+const saveType = () => write('type', typePref);
+const applyType = (reader) => {
+  reader.style.setProperty('--read-font', FACES[typePref.face][1]);
+  reader.style.setProperty('--read-size', SIZES[typePref.size]);
+};
+const pickChip = (chips, index) => chips.forEach((chip, i) => chip.classList.toggle('on', i === index));
+
+const typeBar = (reader) => {
+  const bar = el('div', 'typebar');
+  const faces = el('span', 'typegroup');
+  faces.append(el('i', 'typelabel', 'Face'));
+  const faceChips = FACES.map((face, i) => {
+    const chip = el('button', 'chip' + (i === typePref.face ? ' on' : ''), face[0]);
+    chip.type = 'button';
+    chip.addEventListener('click', () => {
+      typePref.face = i;
+      saveType();
+      applyType(reader);
+      pickChip(faceChips, i);
+    });
+    faces.append(chip);
+    return chip;
+  });
+  const sizes = el('span', 'typegroup');
+  sizes.append(el('i', 'typelabel', 'Size'));
+  const sizeChips = SIZES.map((_, i) => {
+    const chip = el('button', 'chip size s' + i + (i === typePref.size ? ' on' : ''), 'A');
+    chip.type = 'button';
+    chip.addEventListener('click', () => {
+      typePref.size = i;
+      saveType();
+      applyType(reader);
+      pickChip(sizeChips, i);
+    });
+    sizes.append(chip);
+    return chip;
+  });
+  bar.append(faces, sizes);
+  return bar;
+};
+
+const nameField = (item) => {
+  const input = el('input', 'vname');
+  input.type = 'text';
+  input.maxLength = 80;
+  input.value = item.n;
+  input.placeholder = refOf(item);
+  input.addEventListener('input', () => {
+    item.n = cleanName(input.value, refOf(item));
+    saveMarks();
+  });
+  input.addEventListener('blur', () => {
+    input.value = item.n;
+  });
+  return input;
+};
+
+const BACKUP_KEYS = ['seed', 'day', 'streak', 'best', 'walk', 'light', 'tally', 'marks', 'type', 'place'];
+
+const sayBackup = (line) => {
+  $('backup-note').textContent = line;
+};
+
+const exportAll = () => {
+  sayBackup('');
+  const data = { seed, day: read('day', isDay, null), streak, best, walk, light, tally, marks, type: typePref, place };
+  const payload = JSON.stringify({ app: 'Inextricable', kind: 'backup', version: 1, data }, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+  const link = el('a');
+  link.href = url;
+  link.download = 'inextricable-backup.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+const restoreInto = (data) => {
+  if (!data || typeof data !== 'object' || data.app !== 'Inextricable' || data.kind !== 'backup' || !data.data || typeof data.data !== 'object') return false;
+  let kept = 0;
+  for (const key of BACKUP_KEYS) {
+    if (!(key in data.data)) continue;
+    if (!GUARD[key](data.data[key])) continue;
+    write(key, data.data[key]);
+    kept++;
+  }
+  return kept > 0;
+};
+
+const pickBackup = () => {
+  const picker = el('input', 'capture');
+  picker.type = 'file';
+  picker.accept = 'application/json,.json';
+  document.body.append(picker);
+  picker.addEventListener('cancel', () => picker.remove());
+  picker.addEventListener('change', () => {
+    const file = picker.files && picker.files[0];
+    picker.remove();
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(String(reader.result));
+      } catch (err) {
+        data = null;
+      }
+      if (restoreInto(data)) location.reload();
+      else sayBackup('That file is not an Inextricable backup.');
+    };
+    reader.onerror = () => sayBackup('That file could not be read.');
+    reader.readAsText(file);
+  });
+  picker.click();
+};
+
+const bookTile = (book) => {
+  const lit = todayVerse();
+  const verses = versesIn(book);
+  const width = Math.max(72, Math.round(Math.sqrt(verses) * 3.6));
+  const parts = /^([123]) (.+)$/.exec(book.name);
+  const bare = parts ? parts[2] : book.name;
+  const longest = bare.split(' ').reduce((n, word) => Math.max(n, word.length), 0);
+  const tile = el('button', 'book' + (lit && lit.book === book.name ? ' lit' : ''));
+  tile.type = 'button';
+  tile.style.width = width + 'px';
+  tile.title = book.name + ' — ' + (book.chapters || []).length + ' chapters · ' + verses.toLocaleString() + ' verses';
+  if (width < 92) tile.classList.add('tight');
+  if (longest > 11) tile.classList.add('tiny');
+  if (parts) tile.append(el('sup', '', parts[1]), bare);
+  else tile.textContent = bare;
+  tile.addEventListener('click', () => bibleTo({ mode: 'book', book: book.name }));
+  return tile;
+};
+
+const shelfRow = (list) => {
+  const row = el('div', 'shelf');
+  for (const book of list) row.append(bookTile(book));
+  return row;
+};
+
+const shelfView = (stage) => {
+  const books = bible.books || [];
+  const split = books.findIndex((b) => b.name === 'Matthew');
+  const head = el('div', 'run-head');
+  head.append(el('b', '', 'The Bible'));
+  head.append(el('span', 'ref', books.length + ' books, sized to their length'));
+  const open = el('button', 'ghost small push', 'Gathered' + (marks.length ? ' · ' + marks.length : ''));
+  open.type = 'button';
+  open.addEventListener('click', () => bibleTo({ mode: 'gathered' }));
+  head.append(open);
+  stage.append(head);
+  const left = placeRef();
+  if (left) {
+    const resume = el('button', 'pick', 'Continue reading · ' + left);
+    resume.type = 'button';
+    resume.addEventListener('click', () => bibleTo(resumeTo()));
+    stage.append(resume);
+  }
+  stage.append(el('p', 'say', 'Tap a book to open it — the longer the book, the wider its tile.'));
+  if (split > 0) {
+    stage.append(el('p', 'eyebrow', 'Old Testament'), shelfRow(books.slice(0, split)));
+    stage.append(el('p', 'eyebrow', 'New Testament'), shelfRow(books.slice(split)));
+  } else {
+    stage.append(shelfRow(books));
+  }
+};
+
+const bookView = (stage, name) => {
+  const book = findBook(name);
+  if (!book) return shelfView(stage);
+  const head = el('div', 'run-head');
+  const back = el('button', 'ghost small', 'The Bible');
+  back.type = 'button';
+  back.addEventListener('click', () => bibleTo({ mode: 'shelf' }));
+  head.append(back, el('b', '', book.name), el('span', 'ref', (book.chapters || []).length + ' chapters · ' + versesIn(book).toLocaleString() + ' verses'));
+  const ribbon = el('div', 'chapters');
+  const lit = todayVerse();
+  for (const ch of book.chapters || []) {
+    const bead = el('button', 'bead' + (lit && lit.book === book.name && lit.chapter === ch.chapter ? ' lit' : '') + (marks.some((m) => m.b === book.name && m.c === ch.chapter) ? ' held' : ''), String(ch.chapter));
+    bead.type = 'button';
+    bead.addEventListener('click', () => bibleTo({ mode: 'chapter', book: book.name, chapter: ch.chapter }));
+    ribbon.append(bead);
+  }
+  stage.append(head, ribbon);
+};
+
+const chapterView = (stage, bookName, chapterNo) => {
+  const book = findBook(bookName);
+  const ch = findChapter(book, chapterNo);
+  if (!book || !ch) return shelfView(stage);
+  const lit = todayVerse();
+  const head = el('div', 'run-head');
+  const back = el('button', 'ghost small', bookName);
+  back.type = 'button';
+  back.addEventListener('click', () => bibleTo({ mode: 'book', book: bookName }));
+  head.append(back, el('b', '', bookName + ' ' + ch.chapter));
+  if (lit && lit.book === bookName && lit.chapter === ch.chapter) head.append(el('span', 'ref', 'The lamp is here'));
+  const reader = el('div', 'reader');
+  applyType(reader);
+  stage.append(head, el('p', 'hint', 'Tap a verse number, then Save to gather it.'), typeBar(reader));
+  for (const v of ch.verses || []) {
+    const ref = { b: bookName, c: ch.chapter, v: v.verse };
+    const line = el('p', 'line' + (lit && lit.book === bookName && lit.chapter === ch.chapter && lit.verse === v.verse ? ' today' : ''));
+    const num = el('button', 'vnum', String(v.verse));
+    num.type = 'button';
+    const box = el('span', 'namebox');
+    const hold = (item) => {
+      line.classList.add('marked');
+      num.classList.add('on');
+      box.replaceChildren(nameField(item), el('i', 'vheld', '✓ Gathered'));
+    };
+    const release = () => {
+      const found = markOf(ref.b, ref.c, ref.v);
+      if (found) marks.splice(marks.indexOf(found), 1);
+      saveMarks();
+      line.classList.remove('marked');
+      num.classList.remove('on');
+      box.replaceChildren();
+    };
+    const prime = () => {
+      const draft = { b: ref.b, c: ref.c, v: ref.v, n: refOf(ref) };
+      const save = el('button', 'vsave', '✓ Save');
+      save.type = 'button';
+      save.addEventListener('click', () => {
+        marks.push({ b: draft.b, c: draft.c, v: draft.v, n: cleanName(draft.n, refOf(draft)) });
+        saveMarks();
+        hold(markOf(ref.b, ref.c, ref.v));
+      });
+      box.replaceChildren(nameField(draft), save);
+    };
+    num.addEventListener('click', () => {
+      if (isMarked(ref.b, ref.c, ref.v)) release();
+      else prime();
+    });
+    line.append(num, el('span', 'vtext', v.text), box);
+    if (isMarked(ref.b, ref.c, ref.v)) hold(markOf(ref.b, ref.c, ref.v));
+    reader.append(line);
+  }
+  const foot = el('div', 'chapnav');
+  const at = book.chapters.indexOf(ch);
+  if (at > 0) {
+    const prev = el('button', 'ghost small', bookName + ' ' + book.chapters[at - 1].chapter);
+    prev.type = 'button';
+    prev.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at - 1].chapter }));
+    foot.append(prev);
+  }
+  if (at >= 0 && at < book.chapters.length - 1) {
+    const next = el('button', 'ghost small', bookName + ' ' + book.chapters[at + 1].chapter);
+    next.type = 'button';
+    next.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at + 1].chapter }));
+    foot.append(next);
+  }
+  stage.append(reader, foot);
+};
+
+const gatheredView = (stage) => {
+  const head = el('div', 'run-head');
+  const back = el('button', 'ghost small', 'The Bible');
+  back.type = 'button';
+  back.addEventListener('click', () => bibleTo({ mode: 'shelf' }));
+  head.append(back, el('b', '', 'Gathered'));
+  stage.append(head);
+  if (!marks.length) {
+    stage.append(el('p', 'say', 'A shelf waiting for its first verse.'));
+    return;
+  }
+  const list = el('div', 'gathered');
+  for (const item of marks) {
+    const card = el('div', 'mark');
+    const top = el('div', 'mark-head');
+    const jump = el('button', 'ref mark-ref', refOf(item));
+    jump.type = 'button';
+    jump.addEventListener('click', () => bibleTo({ mode: 'chapter', book: item.b, chapter: item.c }));
+    const drop = el('button', 'ghost small', 'Release');
+    drop.type = 'button';
+    drop.addEventListener('click', () => {
+      const i = marks.indexOf(item);
+      if (i >= 0) marks.splice(i, 1);
+      saveMarks();
+      bibleTo({ mode: 'gathered' });
+    });
+    top.append(jump, drop);
+    card.append(top);
+    const v = verseAt(item.b, item.c, item.v);
+    if (v) card.append(el('p', 'mark-text', v.text));
+    card.append(nameField(item));
+    list.append(card);
+  }
+  stage.append(list);
+};
+
+const bibleTo = (view) => {
+  if (!bible) return;
+  const stage = $('stage');
+  stage.hidden = false;
+  stage.replaceChildren();
+  stage.classList.remove('enter');
+  void stage.offsetWidth;
+  stage.classList.add('enter');
+  if (view.mode === 'chapter') {
+    place = { b: view.book, c: view.chapter };
+    savePlace();
+  }
+  if (view.mode === 'book') bookView(stage, view.book);
+  else if (view.mode === 'chapter') chapterView(stage, view.book, view.chapter);
+  else if (view.mode === 'gathered') gatheredView(stage);
+  else shelfView(stage);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const renderBible = () => {
+  stopArcade();
+  clearAdvance();
+  door = 'bible';
+  paintDoors();
+  bibleTo({ mode: 'shelf' });
+};
+
+const LUMEN = 77700;
+
+const openLedger = () => {
+  const dlg = $('ledger');
+  const body = $('ledger-body');
+  body.replaceChildren();
+  const avg = tally.runs ? Math.round((tally.chars / Math.max(1, tally.ms / 60000)) / 5) : 0;
+  const lumen = Math.floor(light.total / LUMEN);
+  const into = light.total - lumen * LUMEN;
+
+  body.append(el('h2', '', 'Your Light'));
+  body.append(el('p', 'lede', 'Everything is stored locally on this device only — nothing is uploaded.'));
+
+  const grid = el('div', 'ledger-grid');
+  const cell = (label, value, gold) => {
+    const box = el('div', 'ledger-cell');
+    box.append(el('i', '', label));
+    box.append(el('b', gold ? 'gold' : '', value));
+    grid.append(box);
+  };
+  cell('Light earned', Math.round(light.total).toLocaleString(), true);
+  cell('Best speed', best.wpm ? Math.round(best.wpm) + ' WPM' : '—');
+  cell('Best accuracy', best.acc ? Math.round(best.acc) + '%' : '—');
+  cell('Day streak', String(streak.count));
+  cell('Flawless runs', String(tally.flawless));
+  cell('Verses typed', String(tally.runs));
+  cell('Orbs of Light', String(tally.orbs));
+  cell('Average speed', avg ? avg + ' WPM' : '—');
+  body.append(grid);
+
+  body.append(el('p', 'note', 'Luminosity ' + (lumen + 1) + ' · ' + Math.max(0, LUMEN - into).toLocaleString() + ' Light to next beacon'));
+  const bar = el('div', 'ledger-bar');
+  const fill = el('i');
+  fill.style.width = Math.min(100, (into / LUMEN) * 100) + '%';
+  bar.append(fill);
+  body.append(bar);
+  const lumenNote = el('p', 'lumen-note');
+  lumenNote.append('Fill the bar with ', el('b', '', LUMEN.toLocaleString()), ' Light to light a beacon. Then the bar starts over.');
+  body.append(lumenNote);
+
+  body.append(el('h3', 'sect', 'Beacons'));
+  if (!lumen) {
+    body.append(el('p', 'note', 'No beacons yet. Fill the bar and the first is lit for you.'));
+  } else {
+    const cabinet = el('div', 'beacons');
+    for (let n = lumen; n > Math.max(0, lumen - 60); n--) {
+      const beacon = el('span', 'beacon');
+      beacon.title = 'Luminosity ' + n + ' (' + LUMEN.toLocaleString() + ' Light)';
+      beacon.append(el('b', '', String(n)), el('i', '', 'Light'));
+      cabinet.append(beacon);
+    }
+    body.append(cabinet);
+    if (lumen > 60) body.append(el('p', 'note', 'The ' + (lumen - 60) + ' earliest beacons are kept in the vault.'));
+  }
+
+  body.append(el('h3', 'sect', 'How Light is earned'));
+  const pay = el('div', 'pay');
+  const typing = el('div', 'pay-card');
+  typing.append(el('h3', '', 'Typing'));
+  typing.append(el('p', 'lead', 'Your speed times the multiplier is the Light for a verse.'));
+  const rates = el('ul');
+  const rate = (label, value) => {
+    const li = el('li', 'row');
+    li.append(el('span', '', label), el('b', '', value));
+    rates.append(li);
+  };
+  rate('No mistakes at all', '×7');
+  rate('98% accuracy or more', '×1.3');
+  rate('95% accuracy or more', '×1.15');
+  rate('90% accuracy or more', '×1');
+  rate('Under 90%', '×0.7');
+  typing.append(rates);
+  const rules = el('ul', 'rules');
+  const rule = (parts) => {
+    const li = el('li');
+    for (const part of parts) li.append(Array.isArray(part) ? el('b', '', part[0]) : part);
+    rules.append(li);
+  };
+  rule(['Round your score. You always get ', ['at least 1 Light', ''], '.']);
+  rule(['A wrong key never takes Light away. It costs time and accuracy, and it loses the ', ['×7', ''], '.']);
+  typing.append(rules);
+  const badges = el('div', 'pay-badges');
+  badges.append(el('span', 'pay-label', 'Badges'));
+  const badge = (name, how) => {
+    const chip = el('span', 'pay-badge');
+    chip.append(el('b', '', name), how);
+    badges.append(chip);
+  };
+  badge('Flawless', 'no mistakes');
+  badge('Swift', '60 WPM or more');
+  badge('Quick', '40 WPM or more');
+  typing.append(badges);
+  const orbs = el('div', 'pay-card');
+  orbs.append(el('h3', '', 'Gravity Graces'));
+  orbs.append(el('p', 'lead', 'The orbs of light are the whole reward.'));
+  const orbList = el('ul');
+  const entry = (parts) => {
+    const li = el('li');
+    for (const part of parts) li.append(Array.isArray(part) ? el('b', '', part[0]) : part);
+    orbList.append(li);
+  };
+  entry([['Each orb of light', ''], ' is worth ', ['77 Light', ''], '.']);
+  entry([['Banked the moment you take it', ''], ' — a crossing later lost keeps every orb it gathered.']);
+  entry(['The crossing pays nothing else. ', ['Speed and distance', ''], ' earn no Light of their own.']);
+  orbs.append(orbList);
+  pay.append(typing, orbs);
+  body.append(pay);
+
+  const coach = (parts) => {
+    const p = el('p', 'coach');
+    for (const part of parts) p.append(Array.isArray(part) ? el('b', '', part[0]) : part);
+    body.append(p);
+  };
+  coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
+  coach(['Slow down a breath before the hard words. ', ['Accuracy is the door', ''], ' that the multiplier walks through — a careful line outruns a hasty one every time.']);
+  coach([['Come back daily', ''], ', even for a single verse. The lamp is lit again at midnight, and the walk ', ['resumes exactly where you left it', ''], '. A short line today beats a long line someday.']);
+  coach(['When the path feels daunting, let the panic go and keep in step with the rhythm instead. The way ahead is nearly always the calm step, taken at the right moment.']);
+  const creed = el('p', 'creed');
+  creed.append(el('i', '', 'Choose'), ' the Light. ', el('i', '', 'Follow'), ' the Light. ', el('i', '', 'Love'), ' the Light.');
+  body.append(creed);
+
+  if (arcadeHold) arcadeHold(true);
+  if (!dlg.open) dlg.showModal();
+};
+
+const paintVerse = () => {
+  const verse = pool[todayIndex];
+  $('verse-ref').textContent = verse.book + ' ' + verse.chapter + ':' + verse.verse;
+  $('verse-text').textContent = verse.text;
+  $('verse-meta').textContent = 'Chosen for this device · ' + pool.length.toLocaleString() + ' verses · locked until midnight';
+};
+
+const start = async () => {
+  try {
+    const response = await fetch('bible.json');
+    if (!response.ok) throw new Error('bible.json answered ' + response.status);
+    const data = await response.json();
+    bible = data;
+    if (data.translation) $('translation').textContent = data.translation;
+    pool = flat(data);
+    if (pool.length < 100) throw new Error('the text is too thin to draw from');
+    order = shuffle(pool.length, seed);
+    today = dayNumber();
+    const held = read('day', isDay, null);
+    if (held && held.n === today) todayIndex = held.i;
+    else {
+      todayIndex = order[((today % pool.length) + pool.length) % pool.length];
+      write('day', { n: today, i: todayIndex });
+    }
+    if (!walk || walk.day !== today) walk = { day: today, step: 0, stage: 'type' };
+    paintVerse();
+    $('sprint-btn').disabled = false;
+    $('walk-btn').disabled = false;
+    $('bible-btn').disabled = false;
+    $('backup-btn').disabled = false;
+    $('restore-btn').disabled = false;
+  } catch (err) {
+    $('verse-ref').textContent = 'The text could not be loaded';
+    $('verse-text').textContent = err.message || String(err);
+    $('backup-btn').disabled = false;
+    $('restore-btn').disabled = false;
+  }
+};
+
+$('sprint-btn').addEventListener('click', renderSprint);
+$('walk-btn').addEventListener('click', () => {
+  if (!walk || walk.day !== today) walk = { day: today, step: 0, stage: 'type' };
+  renderWalk();
+});
+$('bible-btn').addEventListener('click', renderBible);
+$('stat-light').addEventListener('click', openLedger);
+$('backup-btn').addEventListener('click', exportAll);
+$('restore-btn').addEventListener('click', pickBackup);
+$('ledger-close').addEventListener('click', () => {
+  const dlg = $('ledger');
+  if (dlg.open) dlg.close();
+});
+$('ledger').addEventListener('close', () => {
+  if (arcadeHold) arcadeHold(false);
+});
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('ledger').open && !$('stage').hidden) closeStage();
+});
+
+start();

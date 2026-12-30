@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inex ⇄ tricable</title>
+<meta name="description" content="Type the day's verse, walk twelve steps through the Gravity Graces minigame, and read the whole Berean Standard Bible. Private, on your device.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fussycat.app/">
+<meta property="og:site_name" content="Inex ⇄ tricable">
+<meta property="og:title" content="Read, type, love the Bible — inextricably.">
+<meta property="og:description" content="Type the day's verse, walk twelve steps through the Gravity Graces minigame, and read the whole Berean Standard Bible. Private, on your device.">
+<meta property="og:image" content="https://fussycat.app/inextricable-social.webp">
+<meta property="og:image:type" content="image/webp">
+<meta property="og:image:width" content="1248">
+<meta property="og:image:height" content="832">
+<meta property="og:image:alt" content="A Bible on a sci-fi console on a misty shore, a tall teal cross reflected in the water, and John 8:12 in the sky.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A Bible on a sci-fi console on a misty shore, a tall teal cross reflected in the water, and John 8:12 in the sky.">
+<meta name="theme-color" content="#0b0f12">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="inextricable.css">
+<script type="module" src="inextricable.js"></script>
+</head>
+<body>
+<header>
+<h1><span class="mag">Inex</span><svg class="cross" viewBox="0 0 60 130" aria-hidden="true"><path d="M24 0H36V46H60V58H36V130H24V58H0V46H24Z" fill="#2dd4bf"/></svg><span>tricable</span></h1>
+<p class="tagline"><span>A Bible verse a day, for contemplation and typing.</span><span>A public-domain Bible translation, for devotional reading.</span><span>Read, type, love — inextricably.</span></p>
+</header>
+<a class="fussycat" href="https://fussycat.app/" target="_blank" rel="noopener noreferrer nofollow"><img src="inextricable-fussycat-app.svg" alt="fussycat.app"></a>
+<svg class="motif" viewBox="0 0 360 150" aria-hidden="true">
+<defs><radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".45"/><stop offset="1" stop-color="#0b0f12" stop-opacity="0"/></radialGradient></defs>
+<circle class="halo" cx="180" cy="44" r="56" fill="url(#halo)"/>
+<g class="flame">
+<path class="flame-outer" d="M180 14c10 13 15 20 15 30a15 15 0 0 1-30 0c0-10 5-17 15-30z"/>
+<path class="flame-inner" d="M180 32c5 7 7 10 7 15a7 7 0 0 1-14 0c0-5 2-8 7-15z"/>
+</g>
+<g class="embers">
+<circle class="ember e1" cx="172" cy="34" r="1.7"/>
+<circle class="ember e2" cx="188" cy="40" r="1.4"/>
+<circle class="ember e3" cx="180" cy="24" r="1.1"/>
+<circle class="ember e4" cx="166" cy="46" r="1.2"/>
+<circle class="ember e5" cx="193" cy="30" r="1.5"/>
+</g>
+<path d="M156 58h48c0 12-10 20-24 20s-24-8-24-20z" fill="#b04e90"/>
+<rect x="170" y="78" width="20" height="6" rx="3" fill="#b04e90"/>
+<path d="M40 116h280" stroke="#1e2d34" stroke-width="2" stroke-linecap="round"/>
+<g fill="#2dd4bf"><circle cx="40" cy="116" r="4"/><circle cx="65" cy="116" r="4"/><circle cx="91" cy="116" r="4"/><circle cx="116" cy="116" r="4"/><circle cx="142" cy="116" r="4"/><circle cx="167" cy="116" r="4"/><circle cx="193" cy="116" r="4"/><circle cx="218" cy="116" r="4"/><circle cx="244" cy="116" r="4"/><circle cx="269" cy="116" r="4"/><circle cx="295" cy="116" r="4"/><circle cx="320" cy="116" r="4"/></g>
+</svg>
+<main>
+<section class="panel">
+<p class="eyebrow" id="verse-ref">Loading</p>
+<blockquote class="verse" id="verse-text">Fetching the day…</blockquote>
+<p class="meta" id="verse-meta"></p>
+</section>
+<div class="stats">
+<span class="stat" id="stat-streak">No streak yet</span>
+<span class="stat" id="stat-best">No best yet</span>
+<button class="stat stat-btn" id="stat-light" type="button">Your Light</button>
+</div>
+<div class="controls">
+<button class="ghost door" id="sprint-btn" disabled>Sprint</button>
+<button class="ghost door" id="walk-btn" disabled>The Long Walk</button>
+<button class="ghost door" id="bible-btn" disabled>The Bible</button>
+</div>
+<div class="backup">
+<button class="ghost small" id="backup-btn" type="button" disabled>Back up everything</button>
+<button class="ghost small" id="restore-btn" type="button" disabled>Restore everything</button>
+</div>
+<p class="say" id="backup-note"></p>
+<section class="stage" id="stage" hidden></section>
+</main>
+<dialog class="ledger" id="ledger">
+<button class="ledger-x" id="ledger-close" type="button" aria-label="Close">&times;</button>
+<div id="ledger-body"></div>
+</dialog>
+<footer>
+<div>Zero telemetry<svg class="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Private on-device Bible and typing</div>
+<div>Scripture text: <span id="translation">Berean Standard Bible</span> · public domain</div>
+<div>Made with Proton's Clever Cat (Lumo AI) by <b class="credit">cknightshift v10.21</b></div>
+</footer>
+</body>
+</html>

@@ -8,12 +8,27 @@ const el = (tag, cls, text) => {
 
 const EXCLUDED_BOOKS = new Set(['Numbers', 'Leviticus']);
 const MAX_VERSE = 400;
+const MIN_WORDS = 8;
+const MIN_LOWER = 0.6;
 const STEPS = 12;
 const EPOCH_UTC = Date.UTC(2024, 0, 1);
 const DAY_MS = 86400000;
 const PREFIX = 'ix.';
 const TYPE_FOLD = { '\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"', '\u2014': '-', '\u2013': '-' };
 const fold = (ch) => TYPE_FOLD[ch] || ch;
+
+let sighting = null;
+const fitKeyboard = () => {
+  const vv = window.visualViewport;
+  const lift = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  document.documentElement.style.setProperty('--kb', Math.round(lift) + 'px');
+  if (sighting) sighting();
+};
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitKeyboard);
+  window.visualViewport.addEventListener('scroll', fitKeyboard);
+}
+fitKeyboard();
 
 const isInt = (v) => Number.isInteger(v) && Math.abs(v) < 1e12;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -57,7 +72,8 @@ const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 's
 const isType = (v) => v && isInt(v.face) && v.face >= 0 && v.face < FACES.length && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
 const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && v.i < pool.length;
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
-const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace };
+const isPad = (v) => typeof v === 'boolean';
+const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace, pad: isPad };
 
 const MASK64 = (1n << 64n) - 1n;
 const rng = (hex) => {
@@ -74,6 +90,15 @@ const rng = (hex) => {
 const dayNumber = (when = new Date()) =>
   Math.floor((Date.UTC(when.getFullYear(), when.getMonth(), when.getDate()) - EPOCH_UTC) / DAY_MS);
 
+const verified = (text) => {
+  const body = text.replace(/["')\]\u2019\u201d]+$/, '');
+  if (!/[.!?]$/.test(body)) return false;
+  const words = text.split(' ');
+  if (words.length < MIN_WORDS) return false;
+  const lower = words.filter((w) => /^[a-z]/.test(w)).length;
+  return lower / words.length >= MIN_LOWER;
+};
+
 const flat = (data) => {
   const pool = [];
   for (const book of data.books || []) {
@@ -81,7 +106,7 @@ const flat = (data) => {
     for (const chapter of book.chapters || []) {
       for (const verse of chapter.verses || []) {
         const text = String(verse.text || '').replace(/\s+/g, ' ').trim();
-        if (!text || text.length > MAX_VERSE) continue;
+        if (!text || text.length > MAX_VERSE || !verified(text)) continue;
         pool.push({ book: book.name, chapter: chapter.chapter, verse: verse.verse, text });
       }
     }
@@ -106,6 +131,14 @@ const best = read('best', isBest, { wpm: 0, acc: 0 });
 const light = read('light', isLight, { total: 0 });
 const tally = read('tally', isTally, { runs: 0, flawless: 0, chars: 0, ms: 0, orbs: 0 });
 if (!isInt(tally.orbs)) tally.orbs = 0;
+if (streak.count > 0 && streak.last < dayNumber() - 1) {
+  streak.count = 0;
+  write('streak', streak);
+}
+
+const isTouch = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
+const padStored = read('pad', isPad, null);
+let pad = padStored === null ? isTouch : padStored;
 
 const markDay = () => {
   const d = dayNumber();
@@ -159,6 +192,8 @@ const typer = (host, text, opts) => {
   cap.autocapitalize = 'off';
   cap.autocomplete = 'off';
   cap.spellcheck = false;
+  cap.setAttribute('autocorrect', 'off');
+  cap.enterKeyHint = 'done';
   const bar = el('div', 'progress');
   const fill = el('i');
   bar.append(fill);
@@ -174,11 +209,23 @@ const typer = (host, text, opts) => {
   let errors = 0;
   let started = 0;
   let done = false;
+  const sight = () => {
+    const cur = chars[Math.min(idx, chars.length - 1)];
+    if (!cur || !cur.isConnected) return;
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0;
+    const viewBottom = viewTop + (vv ? vv.height : window.innerHeight);
+    const band = 96;
+    const box = cur.getBoundingClientRect();
+    if (box.bottom > viewBottom - band) window.scrollBy(0, box.bottom - (viewBottom - band));
+    else if (box.top < viewTop + band) window.scrollBy(0, box.top - (viewTop + band));
+  };
   const paint = () => {
     for (let i = 0; i < chars.length; i++) {
       chars[i].className = 'ch' + (i < idx ? ' ok' : '') + (i === idx && !done ? ' cur' : '');
     }
     fill.style.width = (idx / chars.length) * 100 + '%';
+    sight();
   };
   const flash = () => {
     if (chars[idx]) chars[idx].className = 'ch cur err';
@@ -190,6 +237,7 @@ const typer = (host, text, opts) => {
   };
   const finish = () => {
     done = true;
+    sighting = null;
     paint();
     const ms = Math.max(1, performance.now() - started);
     opts.onDone({
@@ -226,8 +274,10 @@ const typer = (host, text, opts) => {
     if (event.key === 'Backspace') event.preventDefault();
   });
   wrap.addEventListener('click', () => cap.focus());
+  sighting = sight;
   paint();
   cap.focus();
+  fitKeyboard();
   return { focus: () => cap.focus() };
 };
 
@@ -235,6 +285,15 @@ let advanceTimer = 0;
 const clearAdvance = () => {
   if (advanceTimer) clearTimeout(advanceTimer);
   advanceTimer = 0;
+};
+
+const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reveal = (node) => {
+  if (!node) return;
+  const box = node.getBoundingClientRect();
+  if (box.top < 0 || box.top > window.innerHeight - 120) {
+    node.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }
 };
 
 const countdown = (host, done) => {
@@ -363,9 +422,18 @@ const arcadeGame = (host, level, onDone) => {
   const ctx = canvas.getContext('2d');
   const tip = el('p', 'say');
   const keycap = el('kbd', '', 'Space');
-  tip.append('Tap, click or', keycap, 'flips gravity. Gold orbs of light are worth 77 each.');
+  tip.append('Tap, click or', keycap, 'flips gravity. Gold orbs of light are worth ' + ORB_LIGHT + ' each.');
+  const space = el('button', 'spacebar', 'Space');
+  space.type = 'button';
+  const padToggle = el('button', 'ghost small pad-toggle');
+  padToggle.type = 'button';
+  const paintPad = () => {
+    space.hidden = !pad;
+    padToggle.textContent = 'Space bar · ' + (pad ? 'on' : 'off');
+  };
+  paintPad();
   const board = el('div', 'arcade-wrap');
-  board.append(head, tip, canvas);
+  board.append(head, tip, canvas, space, padToggle);
   host.append(board);
 
   const sky = ctx.createLinearGradient(0, 0, 0, ARCADE_H);
@@ -697,6 +765,15 @@ const arcadeGame = (host, level, onDone) => {
     event.preventDefault();
     flip();
   });
+  space.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    flip();
+  });
+  padToggle.addEventListener('click', () => {
+    pad = !pad;
+    write('pad', pad);
+    paintPad();
+  });
   window.addEventListener('keydown', onKey);
   arcadeStop = () => window.removeEventListener('keydown', onKey);
   arcadeHold = (on) => {
@@ -738,6 +815,7 @@ const rewardStrip = (res, gain, next, onNext) => {
 const renderWalk = () => {
   stopArcade();
   clearAdvance();
+  sighting = null;
   door = 'walk';
   paintDoors();
   const stage = $('stage');
@@ -746,6 +824,7 @@ const renderWalk = () => {
   stage.classList.remove('enter');
   void stage.offsetWidth;
   stage.classList.add('enter');
+  reveal(stage);
   if (walk.step >= STEPS) {
     const done = el('div', 'checkpoint');
     done.append(el('b', '', 'The walk is complete'));
@@ -815,17 +894,19 @@ const paintDoors = () => {
 const closeStage = () => {
   stopArcade();
   clearAdvance();
+  sighting = null;
   door = '';
   paintDoors();
   const stage = $('stage');
   stage.hidden = true;
   stage.replaceChildren();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  reveal(document.querySelector('.panel'));
 };
 
 const renderSprint = () => {
   stopArcade();
   clearAdvance();
+  sighting = null;
   door = 'sprint';
   paintDoors();
   const stage = $('stage');
@@ -879,7 +960,7 @@ const renderSprint = () => {
       }
     });
   });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  reveal(stage);
 };
 
 const refOf = (m) => m.b + ' ' + m.c + ':' + m.v;
@@ -973,17 +1054,26 @@ const nameField = (item) => {
   input.maxLength = 80;
   input.value = item.n;
   input.placeholder = refOf(item);
+  let wait = 0;
+  const flush = () => {
+    if (!wait) return;
+    clearTimeout(wait);
+    wait = 0;
+    saveMarks();
+  };
   input.addEventListener('input', () => {
     item.n = cleanName(input.value, refOf(item));
-    saveMarks();
+    if (wait) clearTimeout(wait);
+    wait = setTimeout(flush, 450);
   });
   input.addEventListener('blur', () => {
     input.value = item.n;
+    flush();
   });
   return input;
 };
 
-const BACKUP_KEYS = ['seed', 'day', 'streak', 'best', 'walk', 'light', 'tally', 'marks', 'type', 'place'];
+const BACKUP_KEYS = ['seed', 'day', 'streak', 'best', 'walk', 'light', 'tally', 'marks', 'type', 'place', 'pad'];
 
 const sayBackup = (line) => {
   $('backup-note').textContent = line;
@@ -991,7 +1081,7 @@ const sayBackup = (line) => {
 
 const exportAll = () => {
   sayBackup('');
-  const data = { seed, day: read('day', isDay, null), streak, best, walk, light, tally, marks, type: typePref, place };
+  const data = { seed, day: read('day', isDay, null), streak, best, walk, light, tally, marks, type: typePref, place, pad };
   const payload = JSON.stringify({ app: 'Inextricable', kind: 'backup', version: 1, data }, null, 2);
   const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
   const link = el('a');
@@ -1073,7 +1163,7 @@ const shelfView = (stage) => {
   const head = el('div', 'run-head');
   head.append(el('b', '', 'The Bible'));
   head.append(el('span', 'ref', books.length + ' books, sized to their length'));
-  const open = el('button', 'ghost small push', 'Gathered' + (marks.length ? ' · ' + marks.length : ''));
+  const open = el('button', 'ghost small push', 'Gathered Verses' + (marks.length ? ' · ' + marks.length : ''));
   open.type = 'button';
   open.addEventListener('click', () => bibleTo({ mode: 'gathered' }));
   head.append(open);
@@ -1187,10 +1277,10 @@ const gatheredView = (stage) => {
   const back = el('button', 'ghost small', 'The Bible');
   back.type = 'button';
   back.addEventListener('click', () => bibleTo({ mode: 'shelf' }));
-  head.append(back, el('b', '', 'Gathered'));
+  head.append(back, el('b', '', 'Gathered Verses'));
   stage.append(head);
   if (!marks.length) {
-    stage.append(el('p', 'say', 'A shelf waiting for its first verse.'));
+    stage.append(el('p', 'say', 'A basket waiting for its first verse.'));
     return;
   }
   const list = el('div', 'gathered');
@@ -1234,12 +1324,13 @@ const bibleTo = (view) => {
   else if (view.mode === 'chapter') chapterView(stage, view.book, view.chapter);
   else if (view.mode === 'gathered') gatheredView(stage);
   else shelfView(stage);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  reveal(stage);
 };
 
 const renderBible = () => {
   stopArcade();
   clearAdvance();
+  sighting = null;
   door = 'bible';
   paintDoors();
   bibleTo({ mode: 'shelf' });
@@ -1256,7 +1347,7 @@ const openLedger = () => {
   const into = light.total - lumen * LUMEN;
 
   body.append(el('h2', '', 'Your Light'));
-  body.append(el('p', 'lede', 'Everything is stored locally on this device only — nothing is uploaded.'));
+  body.append(el('p', 'lede', 'Everything is stored locally on your device — nothing uploaded'));
 
   const grid = el('div', 'ledger-grid');
   const cell = (label, value, gold) => {
@@ -1335,7 +1426,7 @@ const openLedger = () => {
   };
   badge('Flawless', 'no mistakes');
   badge('Swift', '60 WPM or more');
-  badge('Quick', '40 WPM or more');
+  badge('Quick', '40 to 59 WPM');
   typing.append(badges);
   const orbs = el('div', 'pay-card');
   orbs.append(el('h3', '', 'Gravity Graces'));
@@ -1346,7 +1437,7 @@ const openLedger = () => {
     for (const part of parts) li.append(Array.isArray(part) ? el('b', '', part[0]) : part);
     orbList.append(li);
   };
-  entry([['Each orb of light', ''], ' is worth ', ['77 Light', ''], '.']);
+  entry([['Each orb of light', ''], ' is worth ', [ORB_LIGHT + ' Light', ''], '.']);
   entry([['Banked the moment you take it', ''], ' — a crossing later lost keeps every orb it gathered.']);
   entry(['The crossing pays nothing else. ', ['Speed and distance', ''], ' earn no Light of their own.']);
   orbs.append(orbList);
@@ -1374,7 +1465,7 @@ const paintVerse = () => {
   const verse = pool[todayIndex];
   $('verse-ref').textContent = verse.book + ' ' + verse.chapter + ':' + verse.verse;
   $('verse-text').textContent = verse.text;
-  $('verse-meta').textContent = 'Chosen for this device · ' + pool.length.toLocaleString() + ' verses · locked until midnight';
+  $('verse-meta').textContent = 'Chosen for this device · ' + pool.length.toLocaleString() + ' verses · changes at midnight';
 };
 
 const start = async () => {
@@ -1383,7 +1474,7 @@ const start = async () => {
     if (!response.ok) throw new Error('bible.json answered ' + response.status);
     const data = await response.json();
     bible = data;
-    if (data.translation) $('translation').textContent = data.translation;
+    if (data.translation) $('translation').textContent = String(data.translation).split(': ').pop();
     pool = flat(data);
     if (pool.length < 100) throw new Error('the text is too thin to draw from');
     order = shuffle(pool.length, seed);

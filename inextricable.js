@@ -16,6 +16,9 @@ const STEPS = 12;
 const EPOCH_UTC = Date.UTC(2024, 0, 1);
 const DAY_MS = 86400000;
 const PREFIX = 'ix.';
+const LUMEN = 77700;
+const MAX_BEACONS = 10000;
+const MAX_LIGHT = MAX_BEACONS * LUMEN;
 const TYPE_FOLD = {
   '\u2019': "'", '\u2018': "'", '\u02bc': "'", '\u2032': "'",
   '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u2033': '"',
@@ -74,15 +77,17 @@ if (!seed) {
 
 const isStreak = (v) => v && isInt(v.count) && isInt(v.last) && v.count >= 0;
 const isBest = (v) => v && isNum(v.wpm) && isNum(v.acc);
-const isLight = (v) => v && isInt(v.total) && v.total >= 0;
-const isTally = (v) => v && isInt(v.runs) && v.runs >= 0 && isInt(v.flawless) && v.flawless >= 0 && isInt(v.chars) && v.chars >= 0 && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0));
+const isLight = (v) => v && isInt(v.total) && v.total >= 0 && v.total <= MAX_LIGHT;
+const isTier = (v) => v && isInt(v.sol) && v.sol >= 0 && isInt(v.flawless) && v.flawless >= 0 && isNum(v.wpm);
+const isTally = (v) => v && isInt(v.runs) && v.runs >= 0 && isInt(v.flawless) && v.flawless >= 0 && isInt(v.chars) && v.chars >= 0 && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0)) && (v.bolts === undefined || (isInt(v.bolts) && v.bolts >= 0)) && (v.tier === undefined || isTier(v.tier));
+const isBeacons = (v) => Array.isArray(v) && v.length <= MAX_BEACONS && v.every((b) => b && isInt(b.n) && b.n >= 1 && isInt(b.sol) && b.sol >= 0 && isInt(b.flawless) && b.flawless >= 0 && isNum(b.wpm));
 const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
 const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && m.b.length > 0 && m.b.length <= 80 && isInt(m.c) && m.c >= 0 && isInt(m.v) && m.v >= 0);
 const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
 const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && v.i < pool.length;
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
 const isPad = (v) => typeof v === 'boolean';
-const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace, pad: isPad };
+const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace, pad: isPad, beacons: isBeacons };
 
 const MASK64 = (1n << 64n) - 1n;
 const rng = (hex) => {
@@ -152,8 +157,11 @@ const shuffle = (count, hex) => {
 const streak = read('streak', isStreak, { count: 0, last: 0 });
 const best = read('best', isBest, { wpm: 0, acc: 0 });
 const light = read('light', isLight, { total: 0 });
-const tally = read('tally', isTally, { runs: 0, flawless: 0, chars: 0, ms: 0, orbs: 0 });
+const tally = read('tally', isTally, { runs: 0, flawless: 0, chars: 0, ms: 0, orbs: 0, bolts: 0, tier: { sol: 0, flawless: 0, wpm: 0 } });
 if (!isInt(tally.orbs)) tally.orbs = 0;
+if (!isInt(tally.bolts)) tally.bolts = 0;
+if (!isTier(tally.tier)) tally.tier = { sol: 0, flawless: 0, wpm: 0 };
+const beacons = read('beacons', isBeacons, []);
 if (streak.count > 0 && streak.last < dayNumber() - 1) {
   streak.count = 0;
   write('streak', streak);
@@ -191,15 +199,50 @@ const lightFor = (wpm, acc, errors) => {
 };
 const bankLight = (res, len) => {
   const gain = lightFor(res.wpm, res.acc, res.errors);
-  light.total += gain.points;
+  const before = light.total;
+  light.total = Math.min(MAX_LIGHT, light.total + gain.points);
+  gain.points = light.total - before;
   tally.runs += 1;
-  if (res.errors === 0) tally.flawless += 1;
+  if (res.errors === 0) {
+    tally.flawless += 1;
+    tally.tier.flawless += 1;
+  }
+  if (gain.badges.includes(BOLT_BADGE)) {
+    tally.bolts += 1;
+    tally.tier.sol += 1;
+  }
+  if (res.wpm > tally.tier.wpm) tally.tier.wpm = res.wpm;
   tally.chars += len;
   tally.ms += res.ms;
   write('light', light);
   write('tally', tally);
+  crossBeacon();
   paintStats();
   return gain;
+};
+const crossBeacon = () => {
+  const lit = Math.min(MAX_BEACONS, Math.floor(light.total / LUMEN));
+  const fresh = [];
+  while (beacons.length < lit) {
+    const record = { n: beacons.length + 1, sol: tally.tier.sol, flawless: tally.tier.flawless, wpm: Math.round(tally.tier.wpm) };
+    beacons.push(record);
+    fresh.push(record);
+    tally.tier = { sol: 0, flawless: 0, wpm: 0 };
+  }
+  if (fresh.length) {
+    write('beacons', beacons);
+    write('tally', tally);
+    celebrate(fresh);
+  }
+};
+const fillBeacons = () => {
+  const lit = Math.min(MAX_BEACONS, Math.floor(light.total / LUMEN));
+  let grew = false;
+  while (beacons.length < lit) {
+    beacons.push({ n: beacons.length + 1, sol: 0, flawless: 0, wpm: 0 });
+    grew = true;
+  }
+  if (grew) write('beacons', beacons);
 };
 
 let bible = null;
@@ -477,7 +520,7 @@ const arcadeGame = (host, level, onDone) => {
   pips.append(pipLife, pipMercy, pipGrace);
   head.append(scoreEl, orbEl, pips);
 
-  const canvas = el('canvas', 'arcade');
+      const canvas = el('canvas', 'arcade');
   canvas.width = ARCADE_W;
   canvas.height = ARCADE_H;
   const ctx = canvas.getContext('2d');
@@ -569,10 +612,11 @@ const arcadeGame = (host, level, onDone) => {
   const take = (orb) => {
     got += 1;
     orbEl.textContent = 'Orbs ' + got + ' / ' + plan.orbs.length;
-    light.total += ORB_LIGHT;
+    light.total = Math.min(MAX_LIGHT, light.total + ORB_LIGHT);
     tally.orbs += 1;
     write('light', light);
     write('tally', tally);
+    crossBeacon();
     paintStats();
     burst(orb.x, orb.y, 'rgba(230,185,92,.95)', 26);
   };
@@ -900,7 +944,8 @@ const paintPath = () => {
   return path;
 };
 
-const badgeEl = (name) => el('span', 'badge' + (name === BOLT_BADGE ? ' bolt' : ''), name);
+const BADGE_CLASS = { [BOLT_BADGE]: ' bolt', Flawless: ' gem' };
+const badgeEl = (name) => el('span', 'badge' + (BADGE_CLASS[name] || ''), name);
 
 const rewardStrip = (res, gain, next, onNext) => {
   const card = el('div', 'reward');
@@ -1025,7 +1070,7 @@ const renderSprint = () => {
   stage.classList.add('enter');
   const verse = pool[todayIndex];
   const head = el('div', 'run-head');
-  head.append(el('b', '', 'Sprint'));
+  head.append(el('b', '', 'The Sprint'));
   head.append(el('span', 'ref', verse.book + ' ' + verse.chapter + ':' + verse.verse));
   const meter = el('span', 'right');
   head.append(meter);
@@ -1050,7 +1095,7 @@ const renderSprint = () => {
         }
         const gain = bankLight(res, verse.text.length);
         const card = el('div', 'result');
-        card.append(el('b', '', fresh ? 'New best' : 'Sprint complete'));
+        card.append(el('b', '', fresh ? 'New best' : 'The Sprint is complete'));
         card.append(el('div', 'big', Math.round(res.wpm) + ' WPM'));
         card.append(el('span', '', Math.round(res.acc) + '% accuracy · ' + (res.ms / 1000).toFixed(1) + ' s · +' + gain.points + ' Light'));
         if (gain.badges.length) {
@@ -1058,7 +1103,7 @@ const renderSprint = () => {
           gain.badges.forEach((name) => row.append(badgeEl(name)));
           card.append(row);
         }
-        const again = el('button', 'ghost', 'Sprint again');
+        const again = el('button', 'ghost', 'The Sprint again');
         again.addEventListener('click', renderSprint);
         const back = el('button', 'ghost', 'Back to the verse');
         back.addEventListener('click', closeStage);
@@ -1180,7 +1225,7 @@ const nameField = (item) => {
   return input;
 };
 
-const BACKUP_KEYS = ['seed', 'day', 'streak', 'best', 'walk', 'light', 'tally', 'marks', 'type', 'place', 'pad'];
+const BACKUP_KEYS = ['seed', 'day', 'streak', 'best', 'walk', 'light', 'tally', 'marks', 'type', 'place', 'pad', 'beacons'];
 
 const sayBackup = (line) => {
   $('backup-note').textContent = line;
@@ -1188,7 +1233,7 @@ const sayBackup = (line) => {
 
 const exportAll = () => {
   sayBackup('');
-  const data = { seed, day: read('day', isDay, null), streak, best, walk, light, tally, marks, type: typePref, place, pad };
+  const data = { seed, day: read('day', isDay, null), streak, best, walk, light, tally, marks, type: typePref, place, pad, beacons };
   const payload = JSON.stringify({ app: 'Inextricable', kind: 'backup', version: 1, data }, null, 2);
   const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
   const link = el('a');
@@ -1445,12 +1490,49 @@ const renderBible = () => {
   bibleTo({ mode: 'shelf' });
 };
 
-const LUMEN = 77700;
+fillBeacons();
+
+const celebrate = (fresh) => {
+  const record = fresh[fresh.length - 1];
+  const dlg = el('dialog', 'lit');
+  const body = el('div', 'lit-body');
+  body.append(el('p', 'lit-kicker', fresh.length > 1 ? fresh.length + ' beacons lit' : 'A beacon is lit'));
+  body.append(el('h2', 'lit-title', 'Luminosity ' + record.n));
+  const halo = el('div', 'lit-halo');
+  const disc = el('div', 'lit-disc');
+  disc.append(el('b', '', String(record.n)), el('i', '', 'Beacon'));
+  halo.append(disc);
+  body.append(halo);
+  const stats = el('div', 'lit-stats');
+  const stat = (label, value) => {
+    const box = el('div', 'lit-stat');
+    box.append(el('i', '', label), el('b', '', value));
+    stats.append(box);
+  };
+  stat('Speed of Light', String(record.sol));
+  stat('Flawless runs', String(record.flawless));
+  stat('Best speed', record.wpm ? Math.round(record.wpm) + ' WPM' : '—');
+  body.append(stats);
+  body.append(el('p', 'lit-note', LUMEN.toLocaleString() + ' Light gathered. The bar starts over, and the next beacon is waiting.'));
+  const go = el('button', 'pick', 'Keep the Light');
+  go.type = 'button';
+  go.addEventListener('click', () => dlg.close());
+  body.append(go);
+  dlg.append(body);
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    if (arcadeHold && !$('ledger').open) arcadeHold(false);
+  });
+  document.body.append(dlg);
+  if (arcadeHold) arcadeHold(true);
+  dlg.showModal();
+};
 
 const openLedger = () => {
   const dlg = $('ledger');
   const body = $('ledger-body');
   body.replaceChildren();
+  fillBeacons();
   const avg = tally.runs ? Math.round((tally.chars / Math.max(1, tally.ms / 60000)) / 5) : 0;
   const lumen = Math.floor(light.total / LUMEN);
   const into = light.total - lumen * LUMEN;
@@ -1470,8 +1552,8 @@ const openLedger = () => {
   cell('Best accuracy', best.acc ? Math.round(best.acc) + '%' : '—');
   cell('Day streak', String(streak.count));
   cell('Flawless runs', String(tally.flawless));
+  cell('Speed of Light runs', String(tally.bolts));
   cell('Verses typed', String(tally.runs));
-  cell('Orbs of Light', String(tally.orbs));
   cell('Average speed', avg ? avg + ' WPM' : '—');
   body.append(grid);
 
@@ -1489,18 +1571,49 @@ const openLedger = () => {
   if (!lumen) {
     body.append(el('p', 'note', 'No beacons yet. Fill the bar and the first is lit for you.'));
   } else {
+    const recordOf = (n) => beacons.find((b) => b.n === n) || null;
+    const card = el('div', 'beacon-card');
+    const drawCard = (n) => {
+      const record = recordOf(n);
+      card.replaceChildren();
+      const seal = el('div', 'beacon-seal');
+      seal.append(el('b', '', String(n)), el('i', '', 'Beacon'));
+      const text = el('div', 'beacon-text');
+      text.append(el('h4', '', 'Milestones of this beacon'));
+      const stats = el('div', 'beacon-stats');
+      const fact = (label, value) => {
+        const box = el('div', 'beacon-fact');
+        box.append(el('i', '', label), el('b', '', value));
+        stats.append(box);
+      };
+      fact('Speed of Light', record ? String(record.sol) : '—');
+      fact('Flawless runs', record ? String(record.flawless) : '—');
+      fact('Best speed', record && record.wpm ? Math.round(record.wpm) + ' WPM' : '—');
+      text.append(stats);
+      card.append(seal, text);
+    };
     const cabinet = el('div', 'beacons');
+    const buttons = [];
     for (let n = lumen; n > Math.max(0, lumen - 60); n--) {
-      const beacon = el('span', 'beacon');
+      const beacon = el('button', 'beacon');
+      beacon.type = 'button';
       beacon.title = 'Luminosity ' + n + ' (' + LUMEN.toLocaleString() + ' Light)';
       beacon.append(el('b', '', String(n)), el('i', '', 'Light'));
+      if (n === lumen) beacon.classList.add('new');
+      beacon.addEventListener('click', () => {
+        buttons.forEach((b) => b.classList.toggle('on', b === beacon));
+        drawCard(n);
+      });
+      buttons.push(beacon);
       cabinet.append(beacon);
     }
-    body.append(cabinet);
+    buttons[0].classList.add('on');
+    drawCard(lumen);
+    body.append(cabinet, card);
     if (lumen > 60) body.append(el('p', 'note', 'The ' + (lumen - 60) + ' earliest beacons are kept in the vault.'));
   }
 
-  body.append(el('h3', 'sect', 'How Light is earned'));
+      body.append(el('h3', 'sect', 'How Light is earned'));
   const pay = el('div', 'pay');
   const typing = el('div', 'pay-card');
   typing.append(el('h3', '', 'Typing'));
@@ -1529,7 +1642,7 @@ const openLedger = () => {
   const badges = el('div', 'pay-badges');
   badges.append(el('span', 'pay-label', 'Badges'));
   const badge = (name, how) => {
-    const chip = el('span', 'pay-badge' + (name === BOLT_BADGE ? ' bolt' : ''));
+    const chip = el('span', 'pay-badge' + (BADGE_CLASS[name] || ''));
     chip.append(el('b', '', name), how);
     badges.append(chip);
   };
@@ -1559,12 +1672,12 @@ const openLedger = () => {
     for (const part of parts) p.append(Array.isArray(part) ? el('b', '', part[0]) : part);
     body.append(p);
   };
-  coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
-  coach(['Slow down a breath before the hard words. ', ['Accuracy is the door', ''], ' that the multiplier walks through — a careful line outruns a hasty one every time.']);
-  coach([['Come back daily', ''], ', even for a single verse. The lamp is lit again at midnight, and the pilgrimage ', ['resumes exactly where you left it', ''], '. A short line today beats a long line someday.']);
   const creed = el('p', 'creed');
   creed.append(el('i', '', 'Choose'), ' the Light. ', el('i', '', 'Follow'), ' the Light. ', el('i', '', 'Love'), ' the Light.');
   body.append(creed);
+  coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
+  coach(['Slow down a breath before the hard words. ', ['Accuracy is the door', ''], ' that the multiplier walks through — a careful line outruns a hasty one every time.']);
+  coach([['Come back daily', ''], ', even for a single verse. The lamp is lit again at midnight, and the pilgrimage ', ['resumes exactly where you left it', ''], '. A short line today beats a long line someday.']);
 
   if (arcadeHold) arcadeHold(true);
   if (!dlg.open) dlg.showModal();
@@ -1626,7 +1739,7 @@ $('ledger').addEventListener('close', () => {
   if (arcadeHold) arcadeHold(false);
 });
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !$('ledger').open && !$('stage').hidden) closeStage();
+  if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !$('stage').hidden) closeStage();
 });
 
 start();

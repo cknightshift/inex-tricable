@@ -14,7 +14,12 @@ const STEPS = 12;
 const EPOCH_UTC = Date.UTC(2024, 0, 1);
 const DAY_MS = 86400000;
 const PREFIX = 'ix.';
-const TYPE_FOLD = { '\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"', '\u2014': '-', '\u2013': '-' };
+const TYPE_FOLD = {
+  '\u2019': "'", '\u2018': "'", '\u02bc': "'", '\u2032': "'",
+  '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u2033': '"',
+  '\u2010': '-', '\u2011': '-', '\u2013': '-', '\u2014': '-', '\u2212': '-',
+  '\u2026': '.', '\u00a0': ' '
+};
 const fold = (ch) => TYPE_FOLD[ch] || ch;
 
 let sighting = null;
@@ -65,11 +70,11 @@ if (!seed) {
 
 const isStreak = (v) => v && isInt(v.count) && isInt(v.last) && v.count >= 0;
 const isBest = (v) => v && isNum(v.wpm) && isNum(v.acc);
-const isLight = (v) => v && isNum(v.total);
+const isLight = (v) => v && isInt(v.total) && v.total >= 0;
 const isTally = (v) => v && isInt(v.runs) && isInt(v.flawless) && isInt(v.chars) && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0));
 const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
 const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && isInt(m.c) && isInt(m.v));
-const isType = (v) => v && isInt(v.face) && v.face >= 0 && v.face < FACES.length && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
+const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
 const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && v.i < pool.length;
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
 const isPad = (v) => typeof v === 'boolean';
@@ -294,6 +299,31 @@ const reveal = (node) => {
   if (box.top < 0 || box.top > window.innerHeight - 120) {
     node.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   }
+};
+
+const topBtn = el('button', 'totop', '\u2191');
+topBtn.type = 'button';
+topBtn.setAttribute('aria-label', 'Back to the top of the chapter');
+topBtn.hidden = true;
+topBtn.addEventListener('click', () => {
+  const stage = $('stage');
+  if (stage) stage.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+});
+document.body.append(topBtn);
+let topWatch = null;
+const watchTop = () => {
+  if (topWatch) window.removeEventListener('scroll', topWatch);
+  topWatch = () => {
+    const stage = $('stage');
+    topBtn.hidden = !stage || stage.getBoundingClientRect().top > -24;
+  };
+  window.addEventListener('scroll', topWatch, { passive: true });
+  topWatch();
+};
+const stopTop = () => {
+  if (topWatch) window.removeEventListener('scroll', topWatch);
+  topWatch = null;
+  topBtn.hidden = true;
 };
 
 const countdown = (host, done) => {
@@ -858,6 +888,7 @@ const rewardStrip = (res, gain, next, onNext) => {
 const renderWalk = () => {
   stopArcade();
   clearAdvance();
+  stopTop();
   sighting = null;
   door = 'walk';
   paintDoors();
@@ -937,6 +968,7 @@ const paintDoors = () => {
 const closeStage = () => {
   stopArcade();
   clearAdvance();
+  stopTop();
   sighting = null;
   door = '';
   paintDoors();
@@ -949,6 +981,7 @@ const closeStage = () => {
 const renderSprint = () => {
   stopArcade();
   clearAdvance();
+  stopTop();
   sighting = null;
   door = 'sprint';
   paintDoors();
@@ -1043,13 +1076,13 @@ const resumeTo = () => {
 };
 
 const FACES = [
-  ['Palatino', '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif'],
-  ['Georgia', 'Georgia,"Iowan Old Style",serif'],
-  ['Charter', '"Charter","Bitstream Charter","Sitka Text",Cambria,Georgia,serif'],
-  ['Verdana', 'Verdana,"Segoe UI",Tahoma,sans-serif']
+  ['Serif', 'Georgia,"Times New Roman","Noto Serif",serif'],
+  ['Sans', 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'],
+  ['Mono', 'ui-monospace,"SFMono-Regular",Menlo,Consolas,"Roboto Mono",monospace']
 ];
 const SIZES = ['clamp(16px,1.9vw,19px)', 'clamp(18px,2.1vw,21px)', 'clamp(20px,2.4vw,25px)', 'clamp(23px,2.8vw,29px)'];
 const typePref = read('type', isType, { face: 0, size: 1 });
+if (typePref.face >= FACES.length) typePref.face = 0;
 const saveType = () => write('type', typePref);
 const applyType = (reader) => {
   reader.style.setProperty('--read-font', FACES[typePref.face][1]);
@@ -1313,6 +1346,7 @@ const chapterView = (stage, bookName, chapterNo) => {
     foot.append(next);
   }
   stage.append(reader, foot);
+  watchTop();
 };
 
 const gatheredView = (stage) => {
@@ -1353,6 +1387,7 @@ const gatheredView = (stage) => {
 
 const bibleTo = (view) => {
   if (!bible) return;
+  stopTop();
   const stage = $('stage');
   stage.hidden = false;
   stage.replaceChildren();

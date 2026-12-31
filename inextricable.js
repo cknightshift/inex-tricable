@@ -26,7 +26,9 @@ let sighting = null;
 const fitKeyboard = () => {
   const vv = window.visualViewport;
   const lift = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  document.documentElement.style.setProperty('--kb', (lift > 80 ? Math.round(lift) : 0) + 'px');
+  const active = document.activeElement;
+  const typing = !!active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+  document.documentElement.style.setProperty('--kb', (typing && lift > 80 ? Math.round(lift) : 0) + 'px');
   if (sighting) sighting();
 };
 if (window.visualViewport) {

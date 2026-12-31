@@ -26,7 +26,7 @@ let sighting = null;
 const fitKeyboard = () => {
   const vv = window.visualViewport;
   const lift = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  document.documentElement.style.setProperty('--kb', Math.round(lift) + 'px');
+  document.documentElement.style.setProperty('--kb', (lift > 80 ? Math.round(lift) : 0) + 'px');
   if (sighting) sighting();
 };
 if (window.visualViewport) {
@@ -304,26 +304,35 @@ const reveal = (node) => {
 const topBtn = el('button', 'totop', '\u2191');
 topBtn.type = 'button';
 topBtn.setAttribute('aria-label', 'Back to the top of the chapter');
-topBtn.hidden = true;
 topBtn.addEventListener('click', () => {
   const stage = $('stage');
   if (stage) stage.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 });
 document.body.append(topBtn);
 let topWatch = null;
+let topFrame = 0;
+const topGate = () => {
+  topFrame = 0;
+  const stage = $('stage');
+  if (!stage) return;
+  const on = stage.getBoundingClientRect().top < (topBtn.classList.contains('on') ? 0 : -32);
+  topBtn.classList.toggle('on', on);
+};
 const watchTop = () => {
   if (topWatch) window.removeEventListener('scroll', topWatch);
+  if (topFrame) cancelAnimationFrame(topFrame);
   topWatch = () => {
-    const stage = $('stage');
-    topBtn.hidden = !stage || stage.getBoundingClientRect().top > -24;
+    if (!topFrame) topFrame = requestAnimationFrame(topGate);
   };
   window.addEventListener('scroll', topWatch, { passive: true });
-  topWatch();
+  topGate();
 };
 const stopTop = () => {
   if (topWatch) window.removeEventListener('scroll', topWatch);
+  if (topFrame) cancelAnimationFrame(topFrame);
   topWatch = null;
-  topBtn.hidden = true;
+  topFrame = 0;
+  topBtn.classList.remove('on');
 };
 
 const countdown = (host, done) => {

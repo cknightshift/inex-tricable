@@ -420,16 +420,28 @@ const arcadeGame = (host, level, onDone) => {
   canvas.width = ARCADE_W;
   canvas.height = ARCADE_H;
   const ctx = canvas.getContext('2d');
-  const tip = el('p', 'say');
+  const tip = el('p', 'say tip');
+  tip.dataset.say = 'play';
   const keycap = el('kbd', '', 'Space');
-  tip.append('Tap, click or', keycap, 'flips gravity. Gold orbs of light are worth ' + ORB_LIGHT + ' each.');
+  const playLine = el('span');
+  playLine.append('Tap, click or', keycap, 'flips gravity. Gold orbs of light are worth ' + ORB_LIGHT + ' each.');
+  tip.append(playLine, el('span', '', 'Mercy — you are restored.'), el('span', '', 'Grace — undeserved favour, given freely.'));
   const space = el('button', 'spacebar', 'Space');
   space.type = 'button';
-  const padToggle = el('button', 'ghost small pad-toggle');
+  const padToggle = el('button', 'pad-toggle');
   padToggle.type = 'button';
+  const padKnob = el('span', 'pad-knob');
+  const padArrow = el('span', 'pad-arrow');
+  padKnob.append(padArrow);
+  const padTrack = el('span', 'pad-track');
+  const padLabel = el('span');
+  padTrack.append(padKnob);
+  padToggle.append(padTrack, padLabel);
   const paintPad = () => {
     space.hidden = !pad;
-    padToggle.textContent = 'Space bar · ' + (pad ? 'on' : 'off');
+    padToggle.classList.toggle('on', pad);
+    padArrow.textContent = pad ? '‹' : '›';
+    padLabel.textContent = 'Space bar · ' + (pad ? 'on' : 'off');
   };
   paintPad();
   const board = el('div', 'arcade-wrap');
@@ -539,7 +551,7 @@ const arcadeGame = (host, level, onDone) => {
       mercy = false;
       paintPips();
       invuln = 1.1;
-      tip.textContent = 'Mercy — you are restored.';
+      tip.dataset.say = 'mercy';
       return;
     }
     if (grace) {
@@ -551,7 +563,7 @@ const arcadeGame = (host, level, onDone) => {
       const seat = blocks.indexOf(block);
       if (seat >= 0) blocks.splice(seat, 1);
       burst(block.x + GRAV_W / 2, block.side === 1 ? bottom - blockH / 2 : top + blockH / 2, 'rgba(230,185,92,.95)', 30);
-      tip.textContent = 'Grace — undeserved favour, given freely.';
+      tip.dataset.say = 'grace';
       return;
     }
     life = false;
@@ -769,10 +781,41 @@ const arcadeGame = (host, level, onDone) => {
     event.preventDefault();
     flip();
   });
-  padToggle.addEventListener('click', () => {
-    pad = !pad;
-    write('pad', pad);
-    paintPad();
+  const padTravel = () => Math.max(0, padTrack.clientWidth - padKnob.offsetWidth - 4);
+  let padFrom = null;
+  const padSettle = (next) => {
+    padFrom = null;
+    if (next !== pad) {
+      pad = next;
+      write('pad', pad);
+      paintPad();
+    }
+    padToggle.classList.remove('drag');
+    padKnob.style.transform = '';
+  };
+  padToggle.addEventListener('pointerdown', (event) => {
+    padFrom = { id: event.pointerId, x: event.clientX };
+    padToggle.classList.add('drag');
+    padToggle.setPointerCapture(event.pointerId);
+  });
+  padToggle.addEventListener('pointermove', (event) => {
+    if (!padFrom || event.pointerId !== padFrom.id) return;
+    const reach = padTravel();
+    const start = pad ? reach : 0;
+    const at = Math.max(0, Math.min(reach, start + event.clientX - padFrom.x));
+    padKnob.style.transform = 'translateX(' + at + 'px)';
+  });
+  padToggle.addEventListener('pointerup', (event) => {
+    if (!padFrom || event.pointerId !== padFrom.id) return;
+    const dx = event.clientX - padFrom.x;
+    const reach = padTravel();
+    padSettle(Math.abs(dx) >= reach / 2 && (dx < 0) === pad ? !pad : pad);
+  });
+  padToggle.addEventListener('pointercancel', (event) => {
+    if (padFrom && event.pointerId === padFrom.id) padSettle(pad);
+  });
+  padToggle.addEventListener('click', (event) => {
+    if (!event.detail) padSettle(!pad);
   });
   window.addEventListener('keydown', onKey);
   arcadeStop = () => window.removeEventListener('keydown', onKey);
@@ -1216,7 +1259,7 @@ const chapterView = (stage, bookName, chapterNo) => {
   if (lit && lit.book === bookName && lit.chapter === ch.chapter) head.append(el('span', 'ref', 'The lamp is here'));
   const reader = el('div', 'reader');
   applyType(reader);
-  stage.append(head, el('p', 'hint', 'Tap a verse number, then Save to gather it.'), typeBar(reader));
+  stage.append(head, el('p', 'hint', 'Tap a verse number to save it.'), typeBar(reader));
   for (const v of ch.verses || []) {
     const ref = { b: bookName, c: ch.chapter, v: v.verse };
     const line = el('p', 'line' + (lit && lit.book === bookName && lit.chapter === ch.chapter && lit.verse === v.verse ? ' today' : ''));

@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inex ⇄ tricable</title>
-<meta name="description" content="Type the day's verse, walk twelve steps through the Gravity Graces minigame, and read the whole Berean Standard Bible. Private, on your device.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="Type the day's verse, walk a twelve-step pilgrimage through the Gravity Graces minigame, and read the whole Berean Standard Bible. Private, on your device.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bible.fussycat.app/">
 <meta property="og:site_name" content="Inex ⇄ tricable">
 <meta property="og:title" content="Read, type, love the Bible — inextricably.">
-<meta property="og:description" content="Type the day's verse, walk twelve steps through the Gravity Graces minigame, and read the whole Berean Standard Bible. Private, on your device.">
+<meta property="og:description" content="Type the day's verse, walk a twelve-step pilgrimage through the Gravity Graces minigame, and read the whole Berean Standard Bible. Private, on your device.">
 <meta property="og:image" content="https://bible.fussycat.app/inextricable-social.webp">
 <meta property="og:image:type" content="image/webp">
 <meta property="og:image:width" content="1248">
@@ -25,7 +26,7 @@
 <body>
 <header>
 <h1><span class="mag">Inex</span><svg class="cross" viewBox="0 0 60 130" aria-hidden="true"><path d="M24 0H36V46H60V58H36V130H24V58H0V46H24Z" fill="#2dd4bf"/></svg><span>tricable</span></h1>
-<p class="tagline"><span>A Bible verse a day, for contemplation and typing.</span><span>A public-domain Bible translation, for devotional reading.</span><span>Read, type, love — inextricably.</span></p>
+<p class="tagline"><span>A Bible verse a day, for contemplation and typing.</span><span>A public-domain Bible translation, for devotional reading.</span></p>
 </header>
 <a class="fussycat" href="https://fussycat.app/" target="_blank" rel="noopener noreferrer nofollow"><img src="inextricable-fussycat-app.svg" alt="fussycat.app"></a>
 <svg class="motif" viewBox="0 0 360 150" aria-hidden="true">
@@ -59,14 +60,15 @@
 <span class="stat" id="stat-best">No best yet</span>
 <button class="stat stat-btn" id="stat-light" type="button">Your Light</button>
 </div>
-<div class="controls">
-<button class="ghost door" id="sprint-btn" disabled>Sprint</button>
-<button class="ghost door" id="walk-btn" disabled>The Long Walk</button>
-<button class="ghost door" id="bible-btn" disabled>The Bible</button>
-</div>
-<div class="backup">
-<button class="ghost small" id="backup-btn" type="button" disabled>Back up everything</button>
-<button class="ghost small" id="restore-btn" type="button" disabled>Restore everything</button>
+<nav class="doors" aria-label="The three doors">
+<button class="door" id="sprint-btn" type="button" disabled><svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Sprint</b><span>One verse, typed against the clock.</span></button>
+<button class="door" id="walk-btn" type="button" disabled><svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h4M10 14h4M16 10h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>The Pilgrimage</b><span>Twelve steps: touch-type Bible verses, then follow the light in the Gravity Graces minigame.</span></button>
+<button class="door" id="bible-btn" type="button" disabled><svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5c2.8-.9 5.1-.9 8 0 2.9-.9 5.2-.9 8 0v11c-2.8-.9-5.1-.9-8 0-2.9-.9-5.2-.9-8 0zM12 6.5v11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>The Bible</b><span>Delve into the complete Bible and gather your favourite verses.</span></button>
+</nav>
+<div class="utility">
+<button class="quiet" id="backup-btn" type="button" disabled>Back up</button>
+<span class="sep" aria-hidden="true">·</span>
+<button class="quiet" id="restore-btn" type="button" disabled>Restore</button>
 </div>
 <p class="say" id="backup-note"></p>
 <section class="stage" id="stage" hidden></section>
@@ -78,7 +80,7 @@
 <footer>
 <div>Zero telemetry<svg class="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Private on-device Bible and typing</div>
 <div>Scripture text: <span id="translation">Berean Standard Bible</span> · public domain</div>
-<div>Made with Proton's Clever Cat (Lumo AI) by <b class="credit">cknightshift v10.30</b></div>
+<div>Made with Proton's Clever Cat (Lumo AI) by <b class="credit">cknightshift v10.33</b></div>
 </footer>
 </body>
 </html>

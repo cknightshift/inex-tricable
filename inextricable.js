@@ -8,8 +8,10 @@ const el = (tag, cls, text) => {
 
 const EXCLUDED_BOOKS = new Set(['Numbers', 'Leviticus']);
 const MAX_VERSE = 400;
+const MIN_VERSE = 25;
 const MIN_WORDS = 8;
 const MIN_LOWER = 0.6;
+const MAX_WORD = 18;
 const STEPS = 12;
 const EPOCH_UTC = Date.UTC(2024, 0, 1);
 const DAY_MS = 86400000;
@@ -73,9 +75,9 @@ if (!seed) {
 const isStreak = (v) => v && isInt(v.count) && isInt(v.last) && v.count >= 0;
 const isBest = (v) => v && isNum(v.wpm) && isNum(v.acc);
 const isLight = (v) => v && isInt(v.total) && v.total >= 0;
-const isTally = (v) => v && isInt(v.runs) && isInt(v.flawless) && isInt(v.chars) && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0));
+const isTally = (v) => v && isInt(v.runs) && v.runs >= 0 && isInt(v.flawless) && v.flawless >= 0 && isInt(v.chars) && v.chars >= 0 && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0));
 const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
-const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && isInt(m.c) && isInt(m.v));
+const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && m.b.length > 0 && m.b.length <= 80 && isInt(m.c) && m.c >= 0 && isInt(m.v) && m.v >= 0);
 const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
 const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && v.i < pool.length;
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
@@ -98,27 +100,41 @@ const dayNumber = (when = new Date()) =>
   Math.floor((Date.UTC(when.getFullYear(), when.getMonth(), when.getDate()) - EPOCH_UTC) / DAY_MS);
 
 const verified = (text) => {
+  if (text.length < MIN_VERSE || /\d/.test(text)) return false;
   const body = text.replace(/["')\]\u2019\u201d]+$/, '');
   if (!/[.!?]$/.test(body)) return false;
-  const words = text.split(' ');
+  const words = body.split(' ');
   if (words.length < MIN_WORDS) return false;
+  if (words.some((w) => w.length > MAX_WORD)) return false;
   const lower = words.filter((w) => /^[a-z]/.test(w)).length;
   return lower / words.length >= MIN_LOWER;
 };
 
+const SHUN_WORDS = /\b(?:abus(?:e|ed|es|er|ers|ing|ive)|abduct\w*|assault\w*|assail\w*|batter(?:ed|s|ing)?|beaten|brutal\w*|bully|bullies|bullying|cruel\w*|enslav\w*|slavery|slave[s]?|harass\w*|kidnap\w*|molest\w*|traffick\w*|rap(?:e|ed|es|ing|ist|ists)|ravish\w*|incest\w*|fornicat\w*|adulter\w*|harlot[s]?|prostitut\w*|whore[s]?|brothel[s]?|concubine[s]?|lust(?:s|ed|ful)?|lewd\w*|obscen\w*|indecen\w*|naked(?:ness)?|nude|defil(?:e|ed|es|ing)|sexual\w*|sodom\w*|eunuch[s]?|castrat\w*|emasculat\w*|murder\w*|kill(?:s|ed|ing)?|slay|slain|slaughter\w*|massacre[sd]?|butcher\w*|behead\w*|decapitat\w*|crucif(?:y|ied|ies|ixion)|tortur\w*|mutilat\w*|dismember\w*|impal(?:e|ed|es)|stab(?:s|bed|bing)?|strangl\w*|flog\w*|scourg\w*|bludgeon\w*|throttl\w*|stoned|stoning|drown\w*|corpse[s]?|carcass\w*|maggot[s]?|vomit\w*|dung|filth\w*|excrement\w*|urine|semen|menstrua\w*|genital\w*|testicl\w*|penis|sperm|bowels?|skulls?|gored|gore|violen\w*|savage\w*)\b/i;
+const SHUN_PHRASES = /\b(?:cut\s+(?:off|down|him|her|them)|rip(?:ped|s)?\s+open|dash(?:ed|es)?\s+(?:them|their|the\s+little\s+ones)|hang(?:ed|s|ing)?\s+(?:himself|herself|themselves)|drew\s+(?:his|her|the)\s+sword|put\s+to\s+(?:death|the\s+sword)|burn(?:ed|s|t)?\s+alive|beat(?:en|s)?\s+(?:him|her|them)\s+(?:to\s+death|senseless)|smote|struck\s+(?:him|her|them)\s+down|took\s+(?:his|her|their)\s+(?:own\s+)?life|killed\s+(?:himself|herself|themselves)|eat(?:s|ing)?\s+(?:their|his|her|the)\s+(?:own\s+)?(?:children|sons|daughters))\b/i;
+const shunned = (text) => SHUN_WORDS.test(text) || SHUN_PHRASES.test(text);
+
 const flat = (data) => {
-  const pool = [];
-  for (const book of data.books || []) {
-    if (EXCLUDED_BOOKS.has(book.name)) continue;
-    for (const chapter of book.chapters || []) {
-      for (const verse of chapter.verses || []) {
-        const text = String(verse.text || '').replace(/\s+/g, ' ').trim();
-        if (!text || text.length > MAX_VERSE || !verified(text)) continue;
-        pool.push({ book: book.name, chapter: chapter.chapter, verse: verse.verse, text });
+  const list = [];
+  const seen = new Set();
+  if (!data || !Array.isArray(data.books)) return list;
+  for (const book of data.books) {
+    if (typeof book.name !== 'string' || !book.name || EXCLUDED_BOOKS.has(book.name)) continue;
+    if (!Array.isArray(book.chapters)) continue;
+    for (const chapter of book.chapters) {
+      if (!isInt(chapter.chapter) || chapter.chapter < 1 || !Array.isArray(chapter.verses)) continue;
+      for (const verse of chapter.verses) {
+        if (!isInt(verse.verse) || verse.verse < 1 || typeof verse.text !== 'string') continue;
+        const text = verse.text.replace(/\s+/g, ' ').trim();
+        if (!text || text.length > MAX_VERSE || !verified(text) || shunned(text)) continue;
+        const key = book.name + '|' + chapter.chapter + '|' + verse.verse;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.push({ book: book.name, chapter: chapter.chapter, verse: verse.verse, text });
       }
     }
   }
-  return pool;
+  return list;
 };
 
 const shuffle = (count, hex) => {
@@ -162,13 +178,15 @@ const paintStats = () => {
 };
 paintStats();
 
+const BOLT_BADGE = 'Speed of Light';
 const lightFor = (wpm, acc, errors) => {
   const mult = errors === 0 ? 7 : acc >= 98 ? 1.3 : acc >= 95 ? 1.15 : acc >= 90 ? 1 : 0.7;
   const points = Math.max(1, Math.round(wpm * mult));
   const badges = [];
   if (errors === 0) badges.push('Flawless');
-  if (wpm >= 60) badges.push('Swift');
-  else if (wpm >= 40) badges.push('Quick');
+  if (wpm >= 70) badges.push(BOLT_BADGE);
+  else if (wpm >= 60) badges.push('Electric');
+  else if (wpm >= 40) badges.push('Fast');
   return { points, mult, badges };
 };
 const bankLight = (res, len) => {
@@ -190,6 +208,8 @@ let today = 0;
 let todayIndex = 0;
 
 const steps = () => Array.from({ length: STEPS }, (_, k) => pool[(todayIndex + k) % pool.length]);
+
+let door = '';
 
 const typer = (host, text, opts) => {
   const wrap = el('div', 'typing');
@@ -880,6 +900,8 @@ const paintPath = () => {
   return path;
 };
 
+const badgeEl = (name) => el('span', 'badge' + (name === BOLT_BADGE ? ' bolt' : ''), name);
+
 const rewardStrip = (res, gain, next, onNext) => {
   const card = el('div', 'reward');
   card.append(el('b', '', gain.badges.includes('Flawless') ? 'Verse typed — flawless' : 'Verse typed'));
@@ -887,7 +909,7 @@ const rewardStrip = (res, gain, next, onNext) => {
   card.append(el('span', '', Math.round(res.wpm) + ' WPM · ' + Math.round(res.acc) + '% accuracy · ' + (res.ms / 1000).toFixed(1) + ' s'));
   if (gain.badges.length) {
     const row = el('div', 'badges');
-    gain.badges.forEach((name) => row.append(el('span', 'badge', name)));
+    gain.badges.forEach((name) => row.append(badgeEl(name)));
     card.append(row);
   }
   const go = el('button', 'pick', next);
@@ -912,7 +934,7 @@ const renderWalk = () => {
   reveal(stage);
   if (walk.step >= STEPS) {
     const done = el('div', 'checkpoint');
-    done.append(el('b', '', 'The walk is complete'));
+    done.append(el('b', '', 'The pilgrimage is complete'));
     done.append(el('span', '', 'All twelve steps sealed. Return tomorrow for a new lamp.'));
     const again = el('button', 'ghost', 'Walk it again');
     again.addEventListener('click', () => {
@@ -969,7 +991,6 @@ const renderWalk = () => {
   }
 };
 
-let door = '';
 const paintDoors = () => {
   $('sprint-btn').classList.toggle('on', door === 'sprint');
   $('walk-btn').classList.toggle('on', door === 'walk');
@@ -1013,7 +1034,7 @@ const renderSprint = () => {
   stage.append(slot);
   countdown(slot, () => {
     slot.replaceChildren();
-    const run = typer(slot, verse.text, {
+    typer(slot, verse.text, {
       onProgress: (p) => {
         const mins = Math.max(1, performance.now() - p.started) / 60000;
         meter.textContent = Math.round(p.typed / 5 / mins) + ' WPM';
@@ -1028,14 +1049,13 @@ const renderSprint = () => {
           paintStats();
         }
         const gain = bankLight(res, verse.text.length);
-        run.focus && run.focus();
         const card = el('div', 'result');
         card.append(el('b', '', fresh ? 'New best' : 'Sprint complete'));
         card.append(el('div', 'big', Math.round(res.wpm) + ' WPM'));
         card.append(el('span', '', Math.round(res.acc) + '% accuracy · ' + (res.ms / 1000).toFixed(1) + ' s · +' + gain.points + ' Light'));
         if (gain.badges.length) {
           const row = el('div', 'badges');
-          gain.badges.forEach((name) => row.append(el('span', 'badge', name)));
+          gain.badges.forEach((name) => row.append(badgeEl(name)));
           card.append(row);
         }
         const again = el('button', 'ghost', 'Sprint again');
@@ -1509,13 +1529,14 @@ const openLedger = () => {
   const badges = el('div', 'pay-badges');
   badges.append(el('span', 'pay-label', 'Badges'));
   const badge = (name, how) => {
-    const chip = el('span', 'pay-badge');
+    const chip = el('span', 'pay-badge' + (name === BOLT_BADGE ? ' bolt' : ''));
     chip.append(el('b', '', name), how);
     badges.append(chip);
   };
   badge('Flawless', 'no mistakes');
-  badge('Swift', '60 WPM or more');
-  badge('Quick', '40 to 59 WPM');
+  badge('Speed of Light', '70 WPM or more');
+  badge('Electric', '60 to 69 WPM');
+  badge('Fast', '40 to 59 WPM');
   typing.append(badges);
   const orbs = el('div', 'pay-card');
   orbs.append(el('h3', '', 'Gravity Graces'));
@@ -1540,8 +1561,7 @@ const openLedger = () => {
   };
   coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
   coach(['Slow down a breath before the hard words. ', ['Accuracy is the door', ''], ' that the multiplier walks through — a careful line outruns a hasty one every time.']);
-  coach([['Come back daily', ''], ', even for a single verse. The lamp is lit again at midnight, and the walk ', ['resumes exactly where you left it', ''], '. A short line today beats a long line someday.']);
-  coach(['When the path feels daunting, let the panic go and keep in step with the rhythm instead. The way ahead is nearly always the calm step, taken at the right moment.']);
+  coach([['Come back daily', ''], ', even for a single verse. The lamp is lit again at midnight, and the pilgrimage ', ['resumes exactly where you left it', ''], '. A short line today beats a long line someday.']);
   const creed = el('p', 'creed');
   creed.append(el('i', '', 'Choose'), ' the Light. ', el('i', '', 'Follow'), ' the Light. ', el('i', '', 'Love'), ' the Light.');
   body.append(creed);

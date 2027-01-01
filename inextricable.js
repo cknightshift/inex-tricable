@@ -42,6 +42,26 @@ if (window.visualViewport) {
 }
 fitKeyboard();
 
+const seatDiamond = () => {
+  const cross = document.querySelector('header .cross');
+  const plaque = document.querySelector('.tagline');
+  if (!cross || !plaque) return;
+  const a = cross.getBoundingClientRect();
+  const b = plaque.getBoundingClientRect();
+  const w = plaque.clientWidth;
+  if (!w) return;
+  const rule = w * 0.16;
+  const span = w - rule * 2;
+  const lo = rule + 10;
+  const hi = w - rule - 10;
+  const x = Math.max(lo, Math.min(hi, a.left + a.width / 2 - b.left - plaque.clientLeft));
+  plaque.style.setProperty('--dia', x + 'px');
+  plaque.style.setProperty('--gold', Math.max(26, Math.min(74, ((x - rule) / span) * 100)) + '%');
+};
+window.addEventListener('resize', seatDiamond);
+window.addEventListener('load', seatDiamond);
+seatDiamond();
+
 const isInt = (v) => Number.isInteger(v) && Math.abs(v) < 1e12;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
@@ -83,8 +103,8 @@ const isTally = (v) => v && isInt(v.runs) && v.runs >= 0 && isInt(v.flawless) &&
 const isBeacons = (v) => Array.isArray(v) && v.length <= MAX_BEACONS && v.every((b) => b && isInt(b.n) && b.n >= 1 && isInt(b.sol) && b.sol >= 0 && isInt(b.flawless) && b.flawless >= 0 && isNum(b.wpm));
 const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
 const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && m.b.length > 0 && m.b.length <= 80 && isInt(m.c) && m.c >= 0 && isInt(m.v) && m.v >= 0);
-const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0 && v.size < SIZES.length;
-const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && v.i < pool.length;
+const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0;
+const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0;
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
 const isPad = (v) => typeof v === 'boolean';
 const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace, pad: isPad, beacons: isBeacons };
@@ -190,11 +210,12 @@ const BOLT_BADGE = 'Speed of Light';
 const lightFor = (wpm, acc, errors) => {
   const mult = errors === 0 ? 7 : acc >= 98 ? 1.3 : acc >= 95 ? 1.15 : acc >= 90 ? 1 : 0.7;
   const points = Math.max(1, Math.round(wpm * mult));
+  const shown = Math.round(wpm);
   const badges = [];
   if (errors === 0) badges.push('Flawless');
-  if (wpm >= 70) badges.push(BOLT_BADGE);
-  else if (wpm >= 60) badges.push('Electric');
-  else if (wpm >= 40) badges.push('Fast');
+  if (shown >= 70) badges.push(BOLT_BADGE);
+  else if (shown >= 60) badges.push('Electric');
+  else if (shown >= 40) badges.push('Fast');
   return { points, mult, badges };
 };
 const bankLight = (res, len) => {
@@ -254,6 +275,40 @@ const steps = () => Array.from({ length: STEPS }, (_, k) => pool[(todayIndex + k
 
 let door = '';
 
+const openFold = (back) => {
+  const dlg = el('dialog', 'fold');
+  const body = el('div', 'fold-body');
+  body.append(el('h2', 'fold-title', 'Stuck?'));
+  body.append(el('p', 'fold-lede', 'Some verses carry a mark your keyboard cannot type. Type the teal key instead. Any mark in a row can be typed as any other.'));
+  const rows = el('div', 'fold-rows');
+  const groups = new Map();
+  for (const [from, to] of Object.entries(TYPE_FOLD)) {
+    if (!groups.has(to)) groups.set(to, []);
+    groups.get(to).push(from);
+  }
+  const KEY = { "'": 'Apostrophe', '"': 'Quotation mark', '-': 'Hyphen', '.': 'Full stop' };
+  for (const [to, from] of groups) {
+    if (to === ' ') continue;
+    const row = el('div', 'fold-row');
+    const glyphs = el('span', 'fold-glyphs');
+    for (const ch of from) glyphs.append(el('span', 'fold-glyph', ch));
+    row.append(glyphs, el('span', 'fold-arrow', '\u2192'), el('span', 'fold-key word', KEY[to] || to));
+    rows.append(row);
+  }
+  body.append(rows);
+  const go = el('button', 'pick', 'Back to typing');
+  go.type = 'button';
+  go.addEventListener('click', () => dlg.close());
+  body.append(go);
+  dlg.append(body);
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    if (back) back();
+  });
+  document.body.append(dlg);
+  dlg.showModal();
+};
+
 const typer = (host, text, opts) => {
   const wrap = el('div', 'typing');
   const textEl = el('div', 'type-text');
@@ -268,6 +323,17 @@ const typer = (host, text, opts) => {
   const fill = el('i');
   bar.append(fill);
   wrap.append(textEl, cap, bar);
+  if ([...text].some((c) => TYPE_FOLD[c])) {
+    const row = el('div', 'stuckrow');
+    const stuck = el('button', 'stuck', 'Stuck?');
+    stuck.type = 'button';
+    stuck.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openFold(() => cap.focus());
+    });
+    row.append(stuck);
+    wrap.append(row);
+  }
   host.append(wrap);
   const units = [...text];
   const chars = units.map((c) => {
@@ -520,7 +586,7 @@ const arcadeGame = (host, level, onDone) => {
   pips.append(pipLife, pipMercy, pipGrace);
   head.append(scoreEl, orbEl, pips);
 
-      const canvas = el('canvas', 'arcade');
+  const canvas = el('canvas', 'arcade');
   canvas.width = ARCADE_W;
   canvas.height = ARCADE_H;
   const ctx = canvas.getContext('2d');
@@ -1156,9 +1222,10 @@ const FACES = [
   ['Sans', 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'],
   ['Mono', 'ui-monospace,"SFMono-Regular",Menlo,Consolas,"Roboto Mono",monospace']
 ];
-const SIZES = ['clamp(16px,1.9vw,19px)', 'clamp(18px,2.1vw,21px)', 'clamp(20px,2.4vw,25px)', 'clamp(23px,2.8vw,29px)'];
-const typePref = read('type', isType, { face: 0, size: 1 });
+const SIZES = ['clamp(18px,2.1vw,21px)', 'clamp(20px,2.4vw,25px)', 'clamp(23px,2.8vw,29px)'];
+const typePref = read('type', isType, { face: 0, size: 0 });
 if (typePref.face >= FACES.length) typePref.face = 0;
+if (typePref.size >= SIZES.length) typePref.size = SIZES.length - 1;
 const saveType = () => write('type', typePref);
 const applyType = (reader) => {
   reader.style.setProperty('--read-font', FACES[typePref.face][1]);
@@ -1169,7 +1236,7 @@ const pickChip = (chips, index) => chips.forEach((chip, i) => chip.classList.tog
 const typeBar = (reader) => {
   const bar = el('div', 'typebar');
   const faces = el('span', 'typegroup');
-  faces.append(el('i', 'typelabel', 'Face'));
+  faces.append(el('i', 'typelabel', 'Font'));
   const faceChips = FACES.map((face, i) => {
     const chip = el('button', 'chip' + (i === typePref.face ? ' on' : ''), face[0]);
     chip.type = 'button';
@@ -1478,7 +1545,20 @@ const bibleTo = (view) => {
   else if (view.mode === 'chapter') chapterView(stage, view.book, view.chapter);
   else if (view.mode === 'gathered') gatheredView(stage);
   else shelfView(stage);
-  reveal(stage);
+  const seat = view.seat ? stage.querySelector('.line.today') : null;
+  if (seat) seat.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
+  else reveal(stage);
+};
+
+const readToday = () => {
+  const verse = todayVerse();
+  if (!verse || !bible) return;
+  stopArcade();
+  clearAdvance();
+  sighting = null;
+  door = 'bible';
+  paintDoors();
+  bibleTo({ mode: 'chapter', book: verse.book, chapter: verse.chapter, seat: true });
 };
 
 const renderBible = () => {
@@ -1613,7 +1693,7 @@ const openLedger = () => {
     if (lumen > 60) body.append(el('p', 'note', 'The ' + (lumen - 60) + ' earliest beacons are kept in the vault.'));
   }
 
-      body.append(el('h3', 'sect', 'How Light is earned'));
+  body.append(el('h3', 'sect', 'How Light is earned'));
   const pay = el('div', 'pay');
   const typing = el('div', 'pay-card');
   typing.append(el('h3', '', 'Typing'));
@@ -1688,6 +1768,8 @@ const paintVerse = () => {
   $('verse-ref').textContent = verse.book + ' ' + verse.chapter + ':' + verse.verse;
   $('verse-text').textContent = verse.text;
   $('verse-meta').textContent = 'Chosen for this device · ' + pool.length.toLocaleString() + ' verses · changes at midnight';
+  $('verse-more-ref').textContent = verse.book + ' ' + verse.chapter;
+  $('verse-more').disabled = false;
 };
 
 const start = async () => {
@@ -1702,7 +1784,7 @@ const start = async () => {
     order = shuffle(pool.length, seed);
     today = dayNumber();
     const held = read('day', isDay, null);
-    if (held && held.n === today) todayIndex = held.i;
+    if (held && held.n === today && held.i < pool.length) todayIndex = held.i;
     else {
       todayIndex = order[((today % pool.length) + pool.length) % pool.length];
       write('day', { n: today, i: todayIndex });
@@ -1728,6 +1810,7 @@ $('walk-btn').addEventListener('click', () => {
   renderWalk();
 });
 $('bible-btn').addEventListener('click', renderBible);
+$('verse-more').addEventListener('click', readToday);
 $('stat-light').addEventListener('click', openLedger);
 $('backup-btn').addEventListener('click', exportAll);
 $('restore-btn').addEventListener('click', pickBackup);

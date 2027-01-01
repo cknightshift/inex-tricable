@@ -592,6 +592,7 @@ const arcadeGame = (host, level, onDone, onSkip) => {
   const blockH = span - GRAV_H;
   const beat = Math.max(0.55, 0.9 - level * 0.03);
   const plan = gravityGuard(level, target, beat, rnd);
+  const cruise = () => Math.min(430, 150 + level * 8 + elapsed * 2.4);
 
   const head = el('div', 'arcade-head');
   const scoreEl = el('b', '', 'Cross 0:00 / ' + fmtClock(target));
@@ -793,12 +794,12 @@ const arcadeGame = (host, level, onDone, onSkip) => {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, ARCADE_W, ARCADE_H);
 
-    const speedNow = Math.min(430, 150 + level * 8 + elapsed * 2.4);
+    const speedNow = cruise();
     ctx.fillStyle = '#4f7c86';
+    ctx.globalAlpha = 0.5;
     for (const s of stars) {
       s.x -= speedNow * s.k * 0.016;
       if (s.x < -2) s.x = ARCADE_W + 2;
-      ctx.globalAlpha = 0.5;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
@@ -920,7 +921,7 @@ const arcadeGame = (host, level, onDone, onSkip) => {
       scoreEl.textContent = 'Cross ' + fmtClock(remain) + ' / ' + fmtClock(target);
     }
     if (elapsed >= target) return end(true);
-    const speed = Math.min(430, 150 + level * 8 + elapsed * 2.4) * pace;
+    const speed = cruise() * pace;
     if (paceHold > 0) {
       paceHold -= dt;
       if (paceHold <= 0) pace = 1;

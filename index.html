@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inex ⇄ tricable</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="description" content="Type the day's Bible verse, journey through a twelve-step typing pilgrimage and Gravity Graces minigame. Read the complete Berean Standard Bible.">
+<meta name="description" content="Type the day's Bible verse and read the complete Berean Standard Bible. Journey through a twelve-step typing pilgrimage and play Gravity Graces, an arcade minigame.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bible.fussycat.app/">
 <meta property="og:site_name" content="Inex ⇄ tricable">
 <meta property="og:title" content="Read, type, love the Bible — inextricably.">
-<meta property="og:description" content="Type the day's Bible verse, journey through a twelve-step typing pilgrimage and Gravity Graces minigame. Read the complete Bible. Private, on your device.">
+<meta property="og:description" content="Type the day's Bible verse and read the complete Bible. Journey through a twelve-step typing pilgrimage and play Gravity Graces, an arcade minigame.">
 <meta property="og:image" content="https://bible.fussycat.app/inextricable-social.webp">
 <meta property="og:image:type" content="image/webp">
 <meta property="og:image:width" content="1248">
@@ -20,8 +20,8 @@
 <meta name="twitter:image:alt" content="A Bible on a sci-fi console on a misty shore, a tall teal cross reflected in the water, and John 8:12 in the sky.">
 <meta name="theme-color" content="#0b0f12">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="inextricable.css?v=10.51">
-<script type="module" src="inextricable.js?v=10.51"></script>
+<link rel="stylesheet" href="inextricable.css?v=10.53">
+<script type="module" src="inextricable.js?v=10.53"></script>
 </head>
 <body>
 <header>
@@ -29,62 +29,24 @@
 <p class="tagline"><span>A Bible verse a day, for contemplation and typing.</span><span><svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 0h6v9h9v6h-9v9H9v-9H0V9h9z" fill="#2dd4bf"/></svg>A public-domain Bible translation, for devotional reading.</span></p>
 </header>
 <a class="fussycat" href="https://fussycat.app/" target="_blank" rel="noopener noreferrer nofollow"><img src="inextricable-fussycat-app.svg" alt="fussycat.app"></a>
-<svg class="motif" viewBox="0 0 420 212" role="img" aria-label="A burning lamp above a curve of twelve glowing steps. Beneath them, the words: I am the light of the world.">
+<svg class="motif" viewBox="0 0 420 200" role="img" aria-label="The words of John 8:12: I am the light of the world.">
 <defs>
-<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".5"/><stop offset=".45" stop-color="#2dd4bf" stop-opacity=".16"/><stop offset="1" stop-color="#0b0f12" stop-opacity="0"/></radialGradient>
-<linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ff6e8"/><stop offset=".5" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
-<linearGradient id="core" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e6b95c"/></linearGradient>
-<linearGradient id="lampg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d381bb"/><stop offset=".55" stop-color="#b04e90"/><stop offset="1" stop-color="#5f2450"/></linearGradient>
-<linearGradient id="rail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2dd4bf" stop-opacity="0"/><stop offset=".18" stop-color="#2dd4bf" stop-opacity=".55"/><stop offset=".82" stop-color="#2dd4bf" stop-opacity=".55"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
-<radialGradient id="dotg" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#eafffb"/><stop offset=".55" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0d6b63"/></radialGradient>
-<linearGradient id="vink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7dd"/><stop offset=".42" stop-color="#f0cf7e"/><stop offset=".72" stop-color="#7cead9"/><stop offset="1" stop-color="#12a394"/></linearGradient>
-<path id="vpath" d="M45 204A537 537 0 0 1 375 204"/>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".22"/><stop offset=".5" stop-color="#2dd4bf" stop-opacity=".07"/><stop offset="1" stop-color="#0b0f12" stop-opacity="0"/></radialGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity="0"/><stop offset=".42" stop-color="#2dd4bf" stop-opacity=".2"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
+<linearGradient id="vink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6d2"/><stop offset=".42" stop-color="#d3ba84"/><stop offset=".72" stop-color="#9ec2ba"/><stop offset="1" stop-color="#5c9a93"/></linearGradient>
+<linearGradient id="rule" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2dd4bf" stop-opacity="0"/><stop offset=".5" stop-color="#2dd4bf" stop-opacity=".45"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
+<linearGradient id="goldg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6dcc0"/><stop offset=".6" stop-color="#c4a266"/><stop offset="1" stop-color="#8a6b30"/></linearGradient>
 </defs>
-<circle class="halo" cx="210" cy="46" r="62" fill="url(#halo)"/>
-<g class="stars">
-<circle class="star" cx="36" cy="64" r="1.3" fill="#e6b95c"/>
-<circle class="star" cx="72" cy="26" r="1.1" fill="#2dd4bf"/>
-<circle class="star" cx="100" cy="86" r="1" fill="#e6b95c"/>
-<circle class="star" cx="352" cy="40" r="1.2" fill="#2dd4bf"/>
-<circle class="star" cx="388" cy="80" r="1.1" fill="#e6b95c"/>
-<circle class="star" cx="330" cy="16" r="1" fill="#e6b95c"/>
-<circle class="star" cx="58" cy="106" r="1" fill="#2dd4bf"/>
-<circle class="star" cx="376" cy="118" r="1.2" fill="#e6b95c"/>
-</g>
-<path d="M45 178.8A561 561 0 0 1 375 178.8" fill="none" stroke="url(#rail)" stroke-width="1.4" stroke-linecap="round"/>
-<g transform="translate(30 2)">
-<g class="flame">
-<path class="flame-outer" d="M180 20c12 16 19 25 19 38a19 19 0 0 1-38 0c0-13 7-22 19-38z" fill="url(#fl)"/>
-<path class="flame-inner" d="M180 44c6 8 9 13 9 19a9 9 0 0 1-18 0c0-6 3-11 9-19z" fill="url(#core)"/>
-</g>
-<g class="embers">
-<circle class="ember e1" cx="170" cy="48" r="1.7"/>
-<circle class="ember e2" cx="190" cy="54" r="1.4"/>
-<circle class="ember e3" cx="180" cy="34" r="1.1"/>
-<circle class="ember e4" cx="162" cy="62" r="1.2"/>
-<circle class="ember e5" cx="197" cy="44" r="1.5"/>
-</g>
-<ellipse cx="180" cy="118" rx="30" ry="3.4" fill="#2dd4bf" opacity=".16"/>
-<path d="M148 86h64c0 13-11 22-32 22s-32-9-32-22z" fill="url(#lampg)"/>
-<ellipse cx="180" cy="86" rx="32" ry="4.6" fill="#0b0f12" stroke="#2dd4bf" stroke-opacity=".5" stroke-width="1.2"/>
-<rect x="177" y="107" width="6" height="9" rx="3" fill="#8e3a76"/>
-<ellipse cx="180" cy="117" rx="20" ry="3.6" fill="#8e3a76"/>
-</g>
-<g class="ldots">
-<circle class="path-dot" cx="45.0" cy="178.8" r="3.9" fill="url(#dotg)"/>
-<circle class="path-dot" cx="74.4" cy="170.6" r="4" fill="url(#dotg)"/>
-<circle class="path-dot" cx="104.1" cy="164.1" r="4.1" fill="url(#dotg)"/>
-<circle class="path-dot" cx="134.2" cy="159.2" r="4.2" fill="url(#dotg)"/>
-<circle class="path-dot" cx="164.4" cy="155.9" r="4.2" fill="url(#dotg)"/>
-<circle class="path-dot" cx="194.8" cy="154.2" r="4.3" fill="url(#dotg)"/>
-<circle class="path-dot" cx="225.2" cy="154.2" r="4.3" fill="url(#dotg)"/>
-<circle class="path-dot" cx="255.6" cy="155.9" r="4.2" fill="url(#dotg)"/>
-<circle class="path-dot" cx="285.9" cy="159.2" r="4.2" fill="url(#dotg)"/>
-<circle class="path-dot" cx="315.9" cy="164.1" r="4.1" fill="url(#dotg)"/>
-<circle class="path-dot" cx="345.6" cy="170.6" r="4" fill="url(#dotg)"/>
-<circle class="path-dot" cx="375.0" cy="178.8" r="3.9" fill="url(#dotg)"/>
-</g>
-<text class="mv" paint-order="stroke"><textPath href="#vpath" startOffset="50%" text-anchor="middle"><tspan class="mvq">“ </tspan>I AM THE LIGHT OF THE WORLD</textPath></text>
+<circle class="halo" cx="210" cy="92" r="128" fill="url(#halo)"/>
+<path class="beam" d="M210 0 L236 176 H184 Z" fill="url(#beam)"/>
+<rect x="52" y="44" width="98" height="1.4" rx=".7" fill="url(#rule)"/>
+<rect x="270" y="44" width="98" height="1.4" rx=".7" fill="url(#rule)"/>
+<text class="vg" x="210" y="50" text-anchor="middle">I AM</text>
+<text class="vw" x="210" y="110" text-anchor="middle">THE LIGHT</text>
+<text class="vt" x="210" y="141" text-anchor="middle">OF THE WORLD</text>
+<rect x="140" y="160" width="140" height="1.2" rx=".6" fill="url(#rule)"/>
+<rect class="gem" x="205" y="156" width="10" height="10" rx="1.6" transform="rotate(45 210 161)" fill="url(#goldg)"/>
+<text class="vj" x="210" y="189" text-anchor="middle">John 8:12</text>
 </svg>
 <main>
 <noscript><p class="say">Inextricable is run by JavaScript. Enable it in your browser and reload to see the day's verse.</p></noscript>
@@ -119,7 +81,7 @@
 <footer>
 <div>Zero telemetry<svg class="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>Private on-device Bible and typing</div>
 <div>Scripture text: <span id="translation">Berean Standard Bible</span> · public domain</div>
-<div>Made with Proton's Clever Cat (Lumo AI) by <b class="credit">cknightshift v10.51</b></div>
+<div>Made with Proton's Clever Cat (Lumo AI) by <b class="credit">cknightshift v10.53</b></div>
 </footer>
 </body>
 </html>

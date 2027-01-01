@@ -7,6 +7,7 @@ const el = (tag, cls, text) => {
 };
 
 const EXCLUDED_BOOKS = new Set(['Numbers', 'Leviticus']);
+const EXCLUDED_CHAPTERS = new Set(['Exodus|21', 'Exodus|22', 'Exodus|23', 'Genesis|19', 'Judges|19', '2 Samuel|13', 'Deuteronomy|21', 'Deuteronomy|22', 'Deuteronomy|23', 'Deuteronomy|24', 'Deuteronomy|25']);
 const MAX_VERSE = 400;
 const MIN_VERSE = 25;
 const MIN_WORDS = 8;
@@ -106,7 +107,7 @@ const isBeacons = (v) => Array.isArray(v) && v.length <= MAX_BEACONS && v.every(
 const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
 const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && m.b.length > 0 && m.b.length <= 80 && isInt(m.c) && m.c >= 0 && isInt(m.v) && m.v >= 0);
 const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0;
-const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0;
+const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && (v.r === undefined || typeof v.r === 'boolean');
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
 const isPad = (v) => typeof v === 'boolean';
 const isBible = (v) => !!v && Array.isArray(v.books) && v.books.length > 0 && v.books.every((b) => b && typeof b.name === 'string' && b.name.length > 0 && Array.isArray(b.chapters) && b.chapters.every((c) => c && isInt(c.chapter) && c.chapter >= 1 && Array.isArray(c.verses)));
@@ -129,6 +130,17 @@ const dayNumber = (when = new Date()) =>
 
 const verified = (text) => {
   if (text.length < MIN_VERSE || /\d/.test(text)) return false;
+  if (!/^["'\u201c\u2018]?[A-Z]/.test(text)) return false;
+  const quotes = text.match(/["\u201c\u201d]/g);
+  if (quotes && quotes.length % 2) return false;
+  const singles = text.replace(/([A-Za-z])['\u2019]([A-Za-z])/g, '$1$2');
+  if ((singles.match(/'/g) || []).length % 2) return false;
+  let openSingles = 0;
+  for (const ch of singles) {
+    if (ch === '\u2018') openSingles++;
+    else if (ch === '\u2019' && openSingles > 0) openSingles--;
+  }
+  if (openSingles) return false;
   const body = text.replace(/["')\]\u2019\u201d]+$/, '');
   if (!/[.!?]$/.test(body)) return false;
   const words = body.split(' ');
@@ -138,8 +150,8 @@ const verified = (text) => {
   return lower / words.length >= MIN_LOWER;
 };
 
-const SHUN_WORDS = /\b(?:abus(?:e|ed|es|er|ers|ing|ive)|abduct\w*|assault\w*|assail\w*|batter(?:ed|s|ing)?|beaten|brutal\w*|bully|bullies|bullying|cruel\w*|enslav\w*|slavery|slave[s]?|harass\w*|kidnap\w*|molest\w*|traffick\w*|rap(?:e|ed|es|ing|ist|ists)|ravish\w*|incest\w*|fornicat\w*|adulter\w*|harlot[s]?|prostitut\w*|whore[s]?|brothel[s]?|concubine[s]?|lust(?:s|ed|ful)?|lewd\w*|obscen\w*|indecen\w*|naked(?:ness)?|nude|defil(?:e|ed|es|ing)|sexual\w*|sodom\w*|eunuch[s]?|castrat\w*|emasculat\w*|murder\w*|kill(?:s|ed|ing)?|slay|slain|slaughter\w*|massacre[sd]?|butcher\w*|behead\w*|decapitat\w*|crucif(?:y|ied|ies|ixion)|tortur\w*|mutilat\w*|dismember\w*|impal(?:e|ed|es)|stab(?:s|bed|bing)?|strangl\w*|flog\w*|scourg\w*|bludgeon\w*|throttl\w*|stoned|stoning|drown\w*|corpse[s]?|carcass\w*|maggot[s]?|vomit\w*|dung|filth\w*|excrement\w*|urine|semen|menstrua\w*|genital\w*|testicl\w*|penis|sperm|bowels?|skulls?|gored|gore|violen\w*|savage\w*)\b/i;
-const SHUN_PHRASES = /\b(?:cut\s+(?:off|down|him|her|them)|rip(?:ped|s)?\s+open|dash(?:ed|es)?\s+(?:them|their|the\s+little\s+ones)|hang(?:ed|s|ing)?\s+(?:himself|herself|themselves)|drew\s+(?:his|her|the)\s+sword|put\s+to\s+(?:death|the\s+sword)|burn(?:ed|s|t)?\s+alive|beat(?:en|s)?\s+(?:him|her|them)\s+(?:to\s+death|senseless)|smote|struck\s+(?:him|her|them)\s+down|took\s+(?:his|her|their)\s+(?:own\s+)?life|killed\s+(?:himself|herself|themselves)|eat(?:s|ing)?\s+(?:their|his|her|the)\s+(?:own\s+)?(?:children|sons|daughters))\b/i;
+const SHUN_WORDS = /\b(?:abus(?:e|ed|es|er|ers|ing|ive)|abduct\w*|assault\w*|assail\w*|batter(?:ed|s|ing)?|beaten|brutal\w*|bully|bullies|bullying|cruel\w*|enslav\w*|slavery|slave[s]?|harass\w*|kidnap\w*|molest\w*|traffick\w*|rap(?:e|ed|es|ing|ist|ists)|ravish\w*|incest\w*|fornicat\w*|adulter\w*|harlot[s]?|prostitut\w*|whore[s]?|brothel[s]?|concubine[s]?|lust(?:s|ed|ful)?|lewd\w*|obscen\w*|indecen\w*|naked(?:ness)?|nude|defil(?:e|ed|es|ing)|sexual\w*|sodom\w*|eunuch[s]?|castrat\w*|emasculat\w*|murder\w*|kill(?:s|ed|ing)?|slay|slain|slaughter\w*|massacre[sd]?|butcher\w*|behead\w*|decapitat\w*|crucif(?:y|ied|ies|ixion)|tortur\w*|mutilat\w*|dismember\w*|impal(?:e|ed|es)|stab(?:s|bed|bing)?|strangl\w*|flog\w*|scourg\w*|bludgeon\w*|throttl\w*|stoned|stoning|drown\w*|corpse[s]?|carcass\w*|maggot[s]?|vomit\w*|dung|filth\w*|excrement\w*|urine|semen|menstrua\w*|genital\w*|testicl\w*|penis|sperm|bowels?|skulls?|gored|gore|violen\w*|savage\w*|suicid\w*|self[- ]harm\w*|sorcer\w*|witch\w*|soothsay\w*|necromanc\w*|diviner[s]?|divination|drunkard[s]?|drunken\w*|bondservant[s]?|bond-?slave[s]?|bondswoman|bondswomen|bondwoman|bondwomen|handmaid[s]?|maidservant[s]?|servitude|beat(?:s|ing)|miscarr\w*|glutton\w*)\b/i;
+const SHUN_PHRASES = /\b(?:cut\s+(?:off|down|him|her|them)|rip(?:ped|s)?\s+open|dash(?:ed|es)?\s+(?:them|their|the\s+little\s+ones)|hang(?:ed|s|ing)?\s+(?:himself|herself|themselves)|drew\s+(?:his|her|the)\s+sword|put\s+to\s+(?:death|the\s+sword)|burn(?:ed|s|t)?\s+alive|beat(?:en|s)?\s+(?:him|her|them)\s+(?:to\s+death|senseless)|smote|struck\s+(?:him|her|them)\s+down|took\s+(?:his|her|their)\s+(?:own\s+)?life|killed\s+(?:himself|herself|themselves)|eat(?:s|ing)?\s+(?:their|his|her|the)\s+(?:own\s+)?(?:children|sons|daughters)|burn(?:ed|s|t|ing)?\s+(?:their|his|her|the)\s+(?:sons|daughters|children)\s+(?:in|as|to)\s+(?:the\s+)?fire|pass(?:ed|es|ing)?\s+(?:his|her|their)\s+(?:son|daughter|children)\s+through\s+the\s+fire|stone[sd]?\s+(?:him|her|them)|cut\s+(?:his|her|their)\s+(?:own\s+)?throat[s]?|hack(?:ed|s|ing)?\s+(?:him|her|them)\s+to\s+pieces|buy(?:s|ing)?\s+(?:\w+\s+){0,3}(?:servant|slave|maid|handmaid|bondservant)|(?:sell(?:s|ing)?|sold)\s+(?:\w+\s+){0,4}(?:servant|slave|maid|handmaid|bondservant)|str(?:ike|ikes|iking|uck|icken)\s+(?:\w+\s+){0,5}(?:servant|slave)|servant[s]?\s*,?\s*obey|obey\s+(?:\w+\s+){0,3}masters?|male\s+or\s+female\s+servant|hebrew\s+(?:male\s+or\s+female\s+)?servant|unclean\s+spirits?|lie\s+with\s+(?:a|his|her|their|your)\s+\w+)\b/i;
 const shunned = (text) => SHUN_WORDS.test(text) || SHUN_PHRASES.test(text);
 
 const flat = (data) => {
@@ -151,6 +163,7 @@ const flat = (data) => {
     if (!Array.isArray(book.chapters)) continue;
     for (const chapter of book.chapters) {
       if (!isInt(chapter.chapter) || chapter.chapter < 1 || !Array.isArray(chapter.verses)) continue;
+      if (EXCLUDED_CHAPTERS.has(book.name + '|' + chapter.chapter)) continue;
       for (const verse of chapter.verses) {
         if (!isInt(verse.verse) || verse.verse < 1 || typeof verse.text !== 'string') continue;
         const text = verse.text.replace(/\s+/g, ' ').trim();
@@ -273,6 +286,7 @@ let bible = null;
 let order = [];
 let today = 0;
 let todayIndex = 0;
+let dayUsed = false;
 
 const steps = () => Array.from({ length: STEPS }, (_, k) => pool[(todayIndex + k) % pool.length]);
 
@@ -597,7 +611,7 @@ const arcadeGame = (host, level, onDone, onSkip) => {
   tip.dataset.say = 'play';
   const keycap = el('kbd', '', 'Space');
   const playLine = el('span');
-  playLine.append('Tap, click or', keycap, 'flips gravity. Orbs of light are worth ', el('b', '', String(ORB_LIGHT)), ' points.');
+  playLine.append('Tap, click or', keycap, 'flips gravity. Orbs of light are worth ', el('b', '', String(ORB_LIGHT)), ' Light.');
   const mercyLine = el('span');
   mercyLine.append(el('b', '', 'Mercy'), ' — you are restored.');
   const graceLine = el('span');
@@ -1059,6 +1073,34 @@ const rewardStrip = (res, gain, next, onNext) => {
   return card;
 };
 
+const fireworks = () => {
+  const field = el('div', 'fireworks');
+  field.setAttribute('aria-hidden', 'true');
+  const shows = [
+    [16, 16, 'teal', 58, 3.4, 0],
+    [84, 22, 'magenta', 48, 3.9, 1.2],
+    [26, 72, 'magenta', 42, 4.3, 2.3],
+    [78, 66, 'teal', 52, 3.6, 0.6],
+    [50, 10, 'magenta', 64, 4.6, 3],
+    [62, 44, 'teal', 36, 4, 1.8]
+  ];
+  for (const [x, y, tone, reach, beat, lag] of shows) {
+    const burst = el('span', 'burst ' + tone);
+    burst.style.setProperty('--x', x + '%');
+    burst.style.setProperty('--y', y + '%');
+    burst.style.setProperty('--r', reach + 'px');
+    burst.style.setProperty('--t', beat + 's');
+    burst.style.setProperty('--d', lag + 's');
+    for (let k = 0; k < 12; k++) {
+      const spark = el('i');
+      spark.style.setProperty('--a', k * 30 + 'deg');
+      burst.append(spark);
+    }
+    field.append(burst);
+  }
+  return field;
+};
+
 const renderWalk = () => {
   stopArcade();
   clearAdvance();
@@ -1079,11 +1121,9 @@ const renderWalk = () => {
   }
   if (walk.step >= STEPS) {
     const done = el('div', 'pilgrim');
+    done.append(fireworks());
     done.append(el('div', 'pilgrim-kicker', 'Pilgrimage complete'));
     done.append(el('h2', 'pilgrim-title', 'The Pilgrimage is sealed'));
-    const disc = el('div', 'pilgrim-disc');
-    disc.append(el('b', '', String(STEPS)), el('i', '', 'Steps'));
-    done.append(disc);
     const ring = el('div', 'pilgrim-ring');
     for (let i = 1; i <= STEPS; i++) ring.append(el('span', 'pilgrim-dot' + (GRACES.includes(i) ? ' grace' : '')));
     done.append(ring);
@@ -1812,11 +1852,25 @@ const openLedger = () => {
   if (!dlg.open) dlg.showModal();
 };
 
+const refreshVerse = () => {
+  if (dayUsed || !order.length) return;
+  const at = order.indexOf(todayIndex);
+  if (at < 0) return;
+  todayIndex = order[(at + 1) % order.length];
+  dayUsed = true;
+  write('day', { n: today, i: todayIndex, r: true });
+  paintVerse();
+};
+
 const paintVerse = () => {
   const verse = pool[todayIndex];
   $('verse-ref').textContent = verse.book + ' ' + verse.chapter + ':' + verse.verse;
   $('verse-text').textContent = verse.text;
-  $('verse-meta').textContent = "Today's verse, unique to this device.";
+  const flag = el('button', 'refresh', 'REFRESH');
+  flag.type = 'button';
+  flag.disabled = dayUsed;
+  flag.addEventListener('click', refreshVerse);
+  $('verse-meta').replaceChildren(el('span', '', "Today's verse."), flag);
   $('verse-more-ref').textContent = verse.book + ' ' + verse.chapter;
   $('verse-more').disabled = false;
 };
@@ -1846,10 +1900,13 @@ const start = async () => {
     order = shuffle(pool.length, seed);
     today = dayNumber();
     const held = read('day', isDay, null);
-    if (held && held.n === today && held.i < pool.length) todayIndex = held.i;
-    else {
+    if (held && held.n === today && held.i < pool.length) {
+      todayIndex = held.i;
+      dayUsed = !!held.r;
+    } else {
       todayIndex = order[((today % pool.length) + pool.length) % pool.length];
-      write('day', { n: today, i: todayIndex });
+      dayUsed = false;
+      write('day', { n: today, i: todayIndex, r: false });
     }
     if (!walk || walk.day !== today) walk = { day: today, step: 0, stage: 'type' };
     paintVerse();

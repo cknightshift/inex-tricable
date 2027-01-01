@@ -66,6 +66,7 @@ main{width:min(820px,100%);display:flex;flex-direction:column;gap:18px}
 .quiet:hover:not(:disabled),.quiet:focus-visible:not(:disabled){color:var(--teal);border-bottom-color:rgba(45,212,191,.5)}
 .quiet:disabled{opacity:.4}
 .utility .sep{color:var(--edge);font-size:12px;line-height:1}
+.skiprow{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
 #backup-note:empty{display:none}
 button{font:inherit;cursor:pointer;border:none;border-radius:999px;transition:transform .06s ease,background .15s ease,color .15s ease,border-color .15s ease}
 button:active{transform:translateY(1px)}
@@ -104,6 +105,8 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .result span{color:color-mix(in srgb,var(--ink) 84%,var(--dim));font-size:13.5px}
 .result .badge,.reward .badge{color:var(--bg)}
 .result .ghost{margin-top:8px}
+.result .choices{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.result .choices .ghost{margin-top:0}
 .path{display:flex;gap:6px;align-items:center}
 .node{flex:1;height:6px;border-radius:999px;background:var(--panel2);border:1px solid var(--edge)}
 .node.done{background:var(--teal);border-color:var(--teal)}
@@ -121,6 +124,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .arcade-wrap .tip{display:grid}
 .tip>span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;visibility:hidden}
 .tip[data-say="play"]>span:first-child,.tip[data-say="mercy"]>span:nth-child(2),.tip[data-say="grace"]>span:nth-child(3){visibility:visible}
+.tip b{color:var(--warn);font-weight:700}
 .arcade{display:block;width:100%;height:auto;border-radius:12px;background:var(--panel2);border:1px solid var(--edge);touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .spacebar{display:flex;align-items:center;justify-content:center;width:100%;min-height:64px;border-radius:14px;border:1px solid rgba(45,212,191,.55);background:rgba(45,212,191,.12);color:var(--teal);font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .spacebar[hidden]{display:none}

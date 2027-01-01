@@ -564,7 +564,7 @@ const gravityGuard = (level, target, beat, rnd) => {
   return { sides, orbs };
 };
 
-const arcadeGame = (host, level, onDone) => {
+const arcadeGame = (host, level, onDone, onSkip) => {
   stopArcade();
   host.replaceChildren();
   const target = FLIP_BASE + FLIP_STEP * (level - 1);
@@ -594,8 +594,12 @@ const arcadeGame = (host, level, onDone) => {
   tip.dataset.say = 'play';
   const keycap = el('kbd', '', 'Space');
   const playLine = el('span');
-  playLine.append('Tap, click or', keycap, 'flips gravity. Gold orbs of light are worth ' + ORB_LIGHT + ' each.');
-  tip.append(playLine, el('span', '', 'Mercy — you are restored.'), el('span', '', 'Grace — undeserved favour, given freely.'));
+  playLine.append('Tap, click or', keycap, 'flips gravity. Orbs of light are worth ', el('b', '', String(ORB_LIGHT)), ' points.');
+  const mercyLine = el('span');
+  mercyLine.append(el('b', '', 'Mercy'), ' — you are restored.');
+  const graceLine = el('span');
+  graceLine.append(el('b', '', 'Grace'), ' — undeserved favour, given freely.');
+  tip.append(playLine, mercyLine, graceLine);
   const space = el('button', 'spacebar', 'Space');
   space.type = 'button';
   const padToggle = el('button', 'pad-toggle');
@@ -616,6 +620,14 @@ const arcadeGame = (host, level, onDone) => {
   paintPad();
   const board = el('div', 'arcade-wrap');
   board.append(head, tip, canvas, space, padToggle);
+  if (onSkip) {
+    const row = el('div', 'skiprow');
+    const skip = el('button', 'ghost small', 'Skip minigame');
+    skip.type = 'button';
+    skip.addEventListener('click', onSkip);
+    row.append(skip, el('span', 'note', 'The orbs of light stay behind.'));
+    board.append(row);
+  }
   host.append(board);
 
   const sky = ctx.createLinearGradient(0, 0, 0, ARCADE_H);
@@ -695,9 +707,18 @@ const arcadeGame = (host, level, onDone) => {
     const again = el('button', 'ghost', win ? 'To the checkpoint' : 'Cross again');
     again.addEventListener('click', () => {
       if (win) onDone();
-      else arcadeGame(host, level, onDone);
+      else arcadeGame(host, level, onDone, onSkip);
     });
-    card.append(again);
+    if (!win && onSkip) {
+      const leave = el('button', 'ghost small', 'Skip minigame');
+      leave.type = 'button';
+      leave.addEventListener('click', onSkip);
+      const row = el('div', 'choices');
+      row.append(again, leave);
+      card.append(row);
+    } else {
+      card.append(again);
+    }
     host.replaceChildren();
     host.append(card);
   };
@@ -1076,16 +1097,17 @@ const renderWalk = () => {
           const gain = bankLight(res, verse.text.length);
           walk.stage = 'way';
           saveWalk();
-          slot.replaceChildren(rewardStrip(res, gain, 'Gravity Graces', renderWalk));
+          slot.replaceChildren(rewardStrip(res, gain, 'Play Gravity Graces', renderWalk));
         }
       });
     });
   } else if (walk.stage === 'way') {
-    arcadeGame(slot, walk.step + 1, () => {
+    const onward = () => {
       walk.stage = 'check';
       saveWalk();
       renderWalk();
-    });
+    };
+    arcadeGame(slot, walk.step + 1, onward, onward);
   } else {
     const check = el('div', 'checkpoint');
     check.append(el('b', '', 'Checkpoint ' + (walk.step + 1)));
@@ -1173,7 +1195,9 @@ const renderSprint = () => {
         again.addEventListener('click', renderSprint);
         const back = el('button', 'ghost', 'Back to the verse');
         back.addEventListener('click', closeStage);
-        card.append(again, back);
+        const row = el('div', 'choices');
+        row.append(again, back);
+        card.append(row);
         stage.replaceChildren(card);
       }
     });
@@ -1757,7 +1781,6 @@ const openLedger = () => {
   body.append(creed);
   coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
   coach(['Slow down a breath before the hard words. ', ['Accuracy is the door', ''], ' that the multiplier walks through — a careful line outruns a hasty one every time.']);
-  coach([['Come back daily', ''], ', even for a single verse. The lamp is lit again at midnight, and the pilgrimage ', ['resumes exactly where you left it', ''], '. A short line today beats a long line someday.']);
 
   if (arcadeHold) arcadeHold(true);
   if (!dlg.open) dlg.showModal();
@@ -1767,7 +1790,7 @@ const paintVerse = () => {
   const verse = pool[todayIndex];
   $('verse-ref').textContent = verse.book + ' ' + verse.chapter + ':' + verse.verse;
   $('verse-text').textContent = verse.text;
-  $('verse-meta').textContent = 'Chosen for this device · ' + pool.length.toLocaleString() + ' verses · changes at midnight';
+  $('verse-meta').textContent = "Today's verse, unique to this device.";
   $('verse-more-ref').textContent = verse.book + ' ' + verse.chapter;
   $('verse-more').disabled = false;
 };

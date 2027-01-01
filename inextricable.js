@@ -13,12 +13,14 @@ const MIN_WORDS = 8;
 const MIN_LOWER = 0.6;
 const MAX_WORD = 18;
 const STEPS = 12;
+const GRACES = [1, 3, 5, 7, 8, 10, 12];
 const EPOCH_UTC = Date.UTC(2024, 0, 1);
 const DAY_MS = 86400000;
 const PREFIX = 'ix.';
 const LUMEN = 77700;
 const MAX_BEACONS = 10000;
 const MAX_LIGHT = MAX_BEACONS * LUMEN;
+const FETCH_TIMEOUT_MS = 12000;
 const TYPE_FOLD = {
   '\u2019': "'", '\u2018': "'", '\u02bc': "'", '\u2032': "'",
   '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u2033': '"',
@@ -107,6 +109,7 @@ const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.si
 const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0;
 const isPlace = (v) => v && typeof v.b === 'string' && v.b.length > 0 && v.b.length <= 80 && isInt(v.c) && v.c >= 0;
 const isPad = (v) => typeof v === 'boolean';
+const isBible = (v) => !!v && Array.isArray(v.books) && v.books.length > 0 && v.books.every((b) => b && typeof b.name === 'string' && b.name.length > 0 && Array.isArray(b.chapters) && b.chapters.every((c) => c && isInt(c.chapter) && c.chapter >= 1 && Array.isArray(c.verses)));
 const GUARD = { seed: isSeed, day: isDay, streak: isStreak, best: isBest, light: isLight, tally: isTally, walk: isWalk, marks: isMarks, type: isType, place: isPlace, pad: isPad, beacons: isBeacons };
 
 const MASK64 = (1n << 64n) - 1n;
@@ -512,8 +515,8 @@ const GRAV_RUNNER = 26;
 const GRAV_RUN_W = 22;
 const GRAV_H = 150;
 const GRAV_W = 26;
-const FLIP_BASE = 45;
-const FLIP_STEP = 15;
+const FLIP_BASE = 17;
+const FLIP_STEP = 7;
 const FLIP_READY = 3.2;
 const ORB_LIGHT = 77;
 const ORB_R = 8;
@@ -577,7 +580,7 @@ const arcadeGame = (host, level, onDone, onSkip) => {
   const plan = gravityGuard(level, target, beat, rnd);
 
   const head = el('div', 'arcade-head');
-  const scoreEl = el('b', '', 'Survive 0:00 / ' + fmtClock(target));
+  const scoreEl = el('b', '', 'Cross 0:00 / ' + fmtClock(target));
   const orbEl = el('b', '', 'Orbs 0 / ' + plan.orbs.length);
   const pips = el('span', 'pips');
   const pipLife = el('i', 'pip', 'Life');
@@ -700,9 +703,15 @@ const arcadeGame = (host, level, onDone, onSkip) => {
   };
 
   const showEnd = (win) => {
-    const card = el('div', 'result');
-    card.append(el('b', '', win ? 'Crossing complete' : 'Life spent'));
-    card.append(el('span', '', win ? 'The clock ran out — the step is yours.' : 'The crossing is lost. Try again.'));
+    const card = el('div', 'result' + (win ? ' win' : ''));
+    if (win) {
+      card.append(el('b', '', 'Crossing complete'));
+      card.append(el('div', 'big', level + ' / ' + GRACES.length));
+      card.append(el('span', '', 'Every gate passed. The step is yours.'));
+    } else {
+      card.append(el('b', '', 'Life spent'));
+      card.append(el('span', '', 'The crossing is lost. Try again.'));
+    }
     card.append(el('span', '', 'Orbs of light ' + got + ' of ' + plan.orbs.length));
     const again = el('button', 'ghost', win ? 'To the checkpoint' : 'Cross again');
     again.addEventListener('click', () => {
@@ -894,7 +903,7 @@ const arcadeGame = (host, level, onDone, onSkip) => {
     const sec = Math.ceil(remain);
     if (sec !== lastSecond) {
       lastSecond = sec;
-      scoreEl.textContent = 'Survive ' + fmtClock(remain) + ' / ' + fmtClock(target);
+      scoreEl.textContent = 'Cross ' + fmtClock(remain) + ' / ' + fmtClock(target);
     }
     if (elapsed >= target) return end(true);
     const speed = Math.min(430, 150 + level * 8 + elapsed * 2.4) * pace;
@@ -1064,19 +1073,35 @@ const renderWalk = () => {
   void stage.offsetWidth;
   stage.classList.add('enter');
   reveal(stage);
+  if (walk.stage === 'way' && !GRACES.includes(walk.step + 1)) {
+    walk.stage = 'check';
+    saveWalk();
+  }
   if (walk.step >= STEPS) {
-    const done = el('div', 'checkpoint');
-    done.append(el('b', '', 'The pilgrimage is complete'));
-    done.append(el('span', '', 'All twelve steps sealed. Return tomorrow for a new lamp.'));
+    const done = el('div', 'pilgrim');
+    done.append(el('div', 'pilgrim-kicker', 'Pilgrimage complete'));
+    done.append(el('h2', 'pilgrim-title', 'The Pilgrimage is sealed'));
+    const disc = el('div', 'pilgrim-disc');
+    disc.append(el('b', '', String(STEPS)), el('i', '', 'Steps'));
+    done.append(disc);
+    const ring = el('div', 'pilgrim-ring');
+    for (let i = 1; i <= STEPS; i++) ring.append(el('span', 'pilgrim-dot' + (GRACES.includes(i) ? ' grace' : '')));
+    done.append(ring);
+    done.append(el('p', '', 'Twelve verses typed. ' + GRACES.length + ' crossings made. Every step of the way was walked in the Light.'));
+    done.append(el('p', '', 'A fresh pilgrimage begins with tomorrow\'s lamp.'));
+    const row = el('div', 'choices');
     const again = el('button', 'ghost', 'Walk it again');
+    again.type = 'button';
     again.addEventListener('click', () => {
       walk = { day: today, step: 0, stage: 'type' };
       saveWalk();
       renderWalk();
     });
-    const back = el('button', 'ghost', 'Back to the verse');
+    const back = el('button', 'pick', 'Back to the verse');
+    back.type = 'button';
     back.addEventListener('click', closeStage);
-    done.append(again, back);
+    row.append(again, back);
+    done.append(row);
     stage.append(done);
     return;
   }
@@ -1095,23 +1120,26 @@ const renderWalk = () => {
         onDone: (res) => {
           markDay();
           const gain = bankLight(res, verse.text.length);
-          walk.stage = 'way';
+          const crossing = GRACES.includes(walk.step + 1);
+          walk.stage = crossing ? 'way' : 'check';
           saveWalk();
-          slot.replaceChildren(rewardStrip(res, gain, 'Play Gravity Graces', renderWalk));
+          slot.replaceChildren(rewardStrip(res, gain, crossing ? 'Play Gravity Graces' : 'To the checkpoint', renderWalk));
         }
       });
     });
-  } else if (walk.stage === 'way') {
+  } else if (walk.stage === 'way' && GRACES.includes(walk.step + 1)) {
     const onward = () => {
       walk.stage = 'check';
       saveWalk();
       renderWalk();
     };
-    arcadeGame(slot, walk.step + 1, onward, onward);
+    arcadeGame(slot, GRACES.indexOf(walk.step + 1) + 1, onward, onward);
   } else {
     const check = el('div', 'checkpoint');
-    check.append(el('b', '', 'Checkpoint ' + (walk.step + 1)));
-    check.append(el('span', '', 'Step sealed. Progress saved on this device.'));
+    const left = STEPS - walk.step - 1;
+    check.append(el('b', '', 'Step ' + (walk.step + 1) + ' sealed'));
+    check.append(el('span', '', left === 0 ? 'The path is complete.' : left === 1 ? 'One step remains — the last stretch is lit.' : left + ' steps remain — keep walking in the Light.'));
+    check.append(el('span', 'note', 'Progress saved on this device.'));
     const on = el('button', 'pick', walk.step + 1 < STEPS ? 'Walk on' : 'Finish the walk');
     on.addEventListener('click', () => {
       walk.step++;
@@ -1484,6 +1512,7 @@ const chapterView = (stage, bookName, chapterNo) => {
       const save = el('button', 'vsave', '✓ Save');
       save.type = 'button';
       save.addEventListener('click', () => {
+        if (isMarked(draft.b, draft.c, draft.v)) return;
         marks.push({ b: draft.b, c: draft.c, v: draft.v, n: cleanName(draft.n, refOf(draft)) });
         saveMarks();
         hold(markOf(ref.b, ref.c, ref.v));
@@ -1766,7 +1795,6 @@ const openLedger = () => {
   };
   entry([['Each orb of light', ''], ' is worth ', [ORB_LIGHT + ' Light', ''], '.']);
   entry([['Banked the moment you take it', ''], ' — a crossing later lost keeps every orb it gathered.']);
-  entry(['The crossing pays nothing else. ', ['Speed and distance', ''], ' earn no Light of their own.']);
   orbs.append(orbList);
   pay.append(typing, orbs);
   body.append(pay);
@@ -1780,8 +1808,6 @@ const openLedger = () => {
   creed.append(el('i', '', 'Choose'), ' the Light. ', el('i', '', 'Follow'), ' the Light. ', el('i', '', 'Love'), ' the Light.');
   body.append(creed);
   coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
-  coach(['Slow down a breath before the hard words. ', ['Accuracy is the door', ''], ' that the multiplier walks through — a careful line outruns a hasty one every time.']);
-
   if (arcadeHold) arcadeHold(true);
   if (!dlg.open) dlg.showModal();
 };
@@ -1797,9 +1823,22 @@ const paintVerse = () => {
 
 const start = async () => {
   try {
-    const response = await fetch('bible.json');
-    if (!response.ok) throw new Error('bible.json answered ' + response.status);
-    const data = await response.json();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+    let data = null;
+    try {
+      const response = await fetch('bible.json', { signal: ctrl.signal });
+      if (!response.ok) throw new Error('bible.json answered ' + response.status);
+      data = await response.json();
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw new Error('The verse took too long to arrive. Check your connection and reload the page.');
+      if (err && err.name === 'TypeError') throw new Error('The verse could not be reached. Check your connection and reload the page.');
+      if (err && err.name === 'SyntaxError') throw new Error('The verse text did not arrive whole. Reload the page to fetch it again.');
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!isBible(data)) throw new Error('The verse text did not arrive whole. Reload the page to fetch it again.');
     bible = data;
     if (data.translation) $('translation').textContent = String(data.translation).split(': ').pop();
     pool = flat(data);
@@ -1820,7 +1859,7 @@ const start = async () => {
     $('backup-btn').disabled = false;
     $('restore-btn').disabled = false;
   } catch (err) {
-    $('verse-ref').textContent = 'The text could not be loaded';
+    $('verse-ref').textContent = 'The verse could not be loaded';
     $('verse-text').textContent = err.message || String(err);
     $('backup-btn').disabled = false;
     $('restore-btn').disabled = false;

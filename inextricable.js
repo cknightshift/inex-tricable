@@ -1172,7 +1172,6 @@ const renderWalk = () => {
   stage.classList.remove('enter');
   void stage.offsetWidth;
   stage.classList.add('enter');
-  reveal(stage);
   if (walk.stage === 'way' && !GRACES.includes(walk.step + 1)) {
     walk.stage = 'check';
     saveWalk();
@@ -1201,6 +1200,7 @@ const renderWalk = () => {
     row.append(again, back);
     done.append(row);
     stage.append(done);
+    landOn(stage, false);
     return;
   }
   const list = steps();
@@ -1248,6 +1248,7 @@ const renderWalk = () => {
     check.append(on);
     slot.append(check);
   }
+  landOn(stage, false);
 };
 
 const paintDoors = () => {
@@ -1329,7 +1330,7 @@ const renderSprint = () => {
       }
     });
   });
-  reveal(stage);
+  landOn(stage, false);
 };
 
 const refOf = (m) => m.b + ' ' + m.c + ':' + m.v;

@@ -1476,30 +1476,28 @@ const shelfView = (stage) => {
   const head = el('div', 'run-head');
   head.append(el('b', '', 'The Bible'));
   head.append(el('span', 'ref', books.length + ' books, sized to their length'));
-  const open = el('button', 'ghost small push', 'Gathered Verses' + (marks.length ? ' · ' + marks.length : ''));
-  open.type = 'button';
-  open.addEventListener('click', () => bibleTo({ mode: 'gathered' }));
-  head.append(open);
   stage.append(head);
   const left = placeRef();
   const lit = todayVerse();
   const todayRef = lit ? lit.book + ' ' + lit.chapter : '';
-  if (left || (lit && left !== todayRef)) {
-    const row = el('div', 'resumes');
-    if (left) {
-      const resume = el('button', 'pick', 'Continue reading · ' + left);
-      resume.type = 'button';
-      resume.addEventListener('click', () => bibleTo(resumeTo()));
-      row.append(resume);
-    }
-    if (lit && left !== todayRef) {
-      const jump = el('button', 'ghost small', "Today's verse · " + todayRef);
-      jump.type = 'button';
-      jump.addEventListener('click', () => bibleTo({ mode: 'chapter', book: lit.book, chapter: lit.chapter, seat: lit.verse }));
-      row.append(jump);
-    }
-    stage.append(row);
+  const row = el('div', 'resumes');
+  const open = el('button', 'ghost small', 'Gathered Verses' + (marks.length ? ' · ' + marks.length : ''));
+  open.type = 'button';
+  open.addEventListener('click', () => bibleTo({ mode: 'gathered' }));
+  row.append(open);
+  if (left) {
+    const resume = el('button', 'pick', 'Continue reading · ' + left);
+    resume.type = 'button';
+    resume.addEventListener('click', () => bibleTo(resumeTo()));
+    row.append(resume);
   }
+  if (lit && left !== todayRef) {
+    const jump = el('button', 'ghost small', "Today's verse · " + todayRef);
+    jump.type = 'button';
+    jump.addEventListener('click', () => bibleTo({ mode: 'chapter', book: lit.book, chapter: lit.chapter, seat: lit.verse }));
+    row.append(jump);
+  }
+  stage.append(row);
   stage.append(el('p', 'say', 'Tap a book to open it — the longer the book, the wider its tile.'));
   if (split > 0) {
     stage.append(el('p', 'eyebrow', 'Old Testament'), shelfRow(books.slice(0, split)));
@@ -1528,6 +1526,17 @@ const bookView = (stage, name) => {
   stage.append(head, ribbon);
 };
 
+const starIco = () => {
+  const mark = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  mark.setAttribute('viewBox', '0 0 24 24');
+  mark.setAttribute('class', 'hint-star');
+  mark.setAttribute('aria-hidden', 'true');
+  const point = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  point.setAttribute('d', 'M12 2L14.47 8.6L21.51 8.91L16 13.3L17.88 20.09L12 16.2L6.12 20.09L8 13.3L2.49 8.91L9.53 8.6Z');
+  mark.append(point);
+  return mark;
+};
+
 const chapterView = (stage, bookName, chapterNo, seatVerse) => {
   const book = findBook(bookName);
   const ch = findChapter(book, chapterNo);
@@ -1541,7 +1550,9 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
   if (lit && lit.book === bookName && lit.chapter === ch.chapter) head.append(el('span', 'ref', 'The Light is here'));
   const reader = el('div', 'reader');
   applyType(reader);
-  stage.append(head, el('p', 'hint', 'Tap a verse number to save it.'), typeBar(reader));
+  const hint = el('p', 'hint');
+  hint.append(starIco(), 'Tap a verse ', el('b', '', 'number'), ' to save and release');
+  stage.append(head, hint, typeBar(reader));
   for (const v of ch.verses || []) {
     const ref = { b: bookName, c: ch.chapter, v: v.verse };
     const line = el('p', 'line' + (lit && lit.book === bookName && lit.chapter === ch.chapter && lit.verse === v.verse ? ' today' : '') + (v.verse === seatVerse ? ' seat' : ''));
@@ -1589,7 +1600,7 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
     prev.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at - 1].chapter }));
     foot.append(prev);
   }
-      if (at >= 0 && at < book.chapters.length - 1) {
+  if (at >= 0 && at < book.chapters.length - 1) {
     const next = el('button', 'ghost small', bookName + ' ' + book.chapters[at + 1].chapter);
     next.type = 'button';
     next.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at + 1].chapter }));

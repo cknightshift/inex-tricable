@@ -1251,6 +1251,7 @@ const renderWalk = () => {
 };
 
 const paintDoors = () => {
+  $('stage').classList.toggle('bible', door === 'bible');
   $('sprint-btn').classList.toggle('on', door === 'sprint');
   $('walk-btn').classList.toggle('on', door === 'walk');
   $('bible-btn').classList.toggle('on', door === 'bible');

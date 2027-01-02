@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
+  if (tag === 'button') node.type = 'button';
   if (text !== undefined) node.textContent = text;
   return node;
 };
@@ -1551,7 +1552,7 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
   const reader = el('div', 'reader');
   applyType(reader);
   const hint = el('p', 'hint');
-  hint.append(starIco(), 'Tap a verse ', el('b', '', 'number'), ' to save and release');
+  hint.append(starIco(), 'Tap a verse ', el('b', '', 'number'), ' to save or release');
   stage.append(head, hint, typeBar(reader));
   for (const v of ch.verses || []) {
     const ref = { b: bookName, c: ch.chapter, v: v.verse };
@@ -1741,7 +1742,7 @@ const openLedger = () => {
   const into = light.total - lumen * LUMEN;
 
   body.append(el('h2', '', 'Your Light'));
-  body.append(el('p', 'lede', 'Everything is stored locally on your device — nothing uploaded'));
+  body.append(el('p', 'lede', 'Everything is stored locally on your device — nothing uploaded.'));
 
   const grid = el('div', 'ledger-grid');
   const cell = (label, value, gold) => {
@@ -1931,7 +1932,7 @@ const start = async () => {
     bible = data;
     if (data.translation) $('translation').textContent = String(data.translation).split(': ').pop();
     pool = flat(data);
-    if (pool.length < 100) throw new Error('the text is too thin to draw from');
+    if (pool.length < 100) throw new Error('The text is too thin to draw from.');
     order = shuffle(pool.length, seed);
     today = dayNumber();
     const held = read('day', isDay, null);

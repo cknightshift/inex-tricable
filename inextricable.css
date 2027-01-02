@@ -299,6 +299,7 @@ dialog.lit[open]{animation:litin .45s cubic-bezier(.2,.9,.2,1.2)}
 .vname{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-style:italic;font-size:16px;color:var(--warn);background:transparent;border:0;border-bottom:1px dashed rgba(230,185,92,.4);padding:2px;width:min(320px,100%);outline:none}
 .vname:focus{border-bottom-color:var(--warn)}
 .chapnav{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chapnav button:only-child{margin-left:auto}
 .resumes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
 @media (max-width:640px){.resumes{flex-direction:column;align-items:center}}
 .gathered{display:flex;flex-direction:column;gap:10px}

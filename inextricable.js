@@ -280,7 +280,7 @@ const lightFor = (wpm, acc, errors) => {
   else if (shown >= 40) badges.push('Fast');
   return { points, mult, badges };
 };
-const bankLight = (res, len) => {
+const bankLight = (res) => {
   const gain = lightFor(res.wpm, res.acc, res.errors);
   const before = light.total;
   light.total = Math.min(MAX_LIGHT, light.total + gain.points);
@@ -295,7 +295,7 @@ const bankLight = (res, len) => {
     tally.tier.sol += 1;
   }
   if (res.wpm > tally.tier.wpm) tally.tier.wpm = res.wpm;
-  tally.chars += len;
+  tally.chars += res.length;
   tally.ms += res.ms;
   write('light', light);
   write('tally', tally);
@@ -442,11 +442,11 @@ const typer = (host, text, opts) => {
     paint();
     const ms = Math.max(1, performance.now() - started);
     opts.onDone({
-      wpm: text.length / 5 / (ms / 60000),
-      acc: (text.length / (text.length + errors)) * 100,
+      wpm: units.length / 5 / (ms / 60000),
+      acc: (units.length / (units.length + errors)) * 100,
       errors,
       ms,
-      length: text.length
+      length: units.length
     });
   };
   const feed = (raw) => {
@@ -1220,7 +1220,7 @@ const renderWalk = () => {
       typer(slot, verse.text, {
         onDone: (res) => {
           markDay();
-          const gain = bankLight(res, verse.text.length);
+          const gain = bankLight(res);
           const crossing = GRACES.includes(walk.step + 1);
           walk.stage = crossing ? 'way' : 'check';
           saveWalk();
@@ -1313,7 +1313,7 @@ const renderSprint = () => {
           write('best', best);
           paintStats();
         }
-        const gain = bankLight(res, verse.text.length);
+        const gain = bankLight(res);
         const card = el('div', 'result');
         card.append(el('b', '', fresh ? 'New best' : 'The Sprint is complete'));
         card.append(el('div', 'big', Math.round(res.wpm) + ' WPM'));
@@ -1614,6 +1614,13 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
   const hint = el('p', 'hint');
   hint.append(starIco(), 'Tap a verse ', el('b', '', 'number'), ' to save or release');
   stage.append(head, hint, typeBar(reader));
+  let pending = null;
+  const dropPending = () => {
+    if (pending) {
+      pending();
+      pending = null;
+    }
+  };
   for (const v of ch.verses || []) {
     const ref = { b: bookName, c: ch.chapter, v: v.verse };
     const line = el('p', 'line' + (lit && lit.book === bookName && lit.chapter === ch.chapter && lit.verse === v.verse ? ' today' : '') + (v.verse === seatVerse ? ' seat' : ''));
@@ -1638,14 +1645,18 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
       const save = el('button', 'vsave', '✓ Save');
       save.type = 'button';
       save.addEventListener('click', () => {
-        if (isMarked(draft.b, draft.c, draft.v)) return;
-        marks.push({ b: draft.b, c: draft.c, v: draft.v, n: cleanName(draft.n, refOf(draft)) });
-        saveMarks();
+        pending = null;
+        if (!isMarked(draft.b, draft.c, draft.v)) {
+          marks.push({ b: draft.b, c: draft.c, v: draft.v, n: cleanName(draft.n, refOf(draft)) });
+          saveMarks();
+        }
         hold(markOf(ref.b, ref.c, ref.v));
       });
+      pending = () => box.replaceChildren();
       box.replaceChildren(nameField(draft), save);
     };
     num.addEventListener('click', () => {
+      dropPending();
       if (isMarked(ref.b, ref.c, ref.v)) release();
       else prime();
     });
@@ -1653,18 +1664,19 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
     if (isMarked(ref.b, ref.c, ref.v)) hold(markOf(ref.b, ref.c, ref.v));
     reader.append(line);
   }
+  const chapters = book.chapters || [];
   const foot = el('div', 'chapnav');
-  const at = book.chapters.indexOf(ch);
+  const at = chapters.indexOf(ch);
   if (at > 0) {
-    const prev = el('button', 'ghost small', bookName + ' ' + book.chapters[at - 1].chapter);
+    const prev = el('button', 'ghost small', bookName + ' ' + chapters[at - 1].chapter);
     prev.type = 'button';
-    prev.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at - 1].chapter }));
+    prev.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: chapters[at - 1].chapter }));
     foot.append(prev);
   }
-  if (at >= 0 && at < book.chapters.length - 1) {
-    const next = el('button', 'ghost small', bookName + ' ' + book.chapters[at + 1].chapter);
+  if (at >= 0 && at < chapters.length - 1) {
+    const next = el('button', 'ghost small', bookName + ' ' + chapters[at + 1].chapter);
     next.type = 'button';
-    next.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at + 1].chapter }));
+    next.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: chapters[at + 1].chapter }));
     foot.append(next);
   }
   stage.append(reader, foot);
@@ -1722,8 +1734,11 @@ const bibleTo = (view) => {
   void stage.offsetWidth;
   stage.classList.add('enter');
   if (view.mode === 'chapter') {
-    place = { b: view.book, c: view.chapter };
-    savePlace();
+    const book = findBook(view.book);
+    if (book && findChapter(book, view.chapter)) {
+      place = { b: view.book, c: view.chapter };
+      savePlace();
+    }
   }
   if (view.mode === 'book') bookView(stage, view.book);
   else if (view.mode === 'chapter') chapterView(stage, view.book, view.chapter, view.seat || 0);
@@ -1961,7 +1976,10 @@ const paintVerse = () => {
   flag.type = 'button';
   flag.disabled = dayUsed;
   flag.addEventListener('click', refreshVerse);
-  $('verse-meta').replaceChildren(el('span', '', "Today's verse."), flag);
+  const caption = el('span', '', dayUsed ? "Today's verse, refreshed." : "Today's verse.");
+  const line = [caption, flag];
+  if (!dayUsed) line.push(el('span', 'refnote', "Refreshing also renews the Pilgrimage's verses."));
+  $('verse-meta').replaceChildren(...line);
   $('verse-more-ref').textContent = verse.book + ' ' + verse.chapter;
   $('verse-more').disabled = false;
 };

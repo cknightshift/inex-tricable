@@ -154,8 +154,51 @@ const verified = (text) => {
 const SHUN_WORDS = /\b(?:abus(?:e|ed|es|er|ers|ing|ive)|abduct\w*|assault\w*|assail\w*|batter(?:ed|s|ing)?|beaten|brutal\w*|bully|bullies|bullying|cruel\w*|enslav\w*|slavery|slave[s]?|harass\w*|kidnap\w*|molest\w*|traffick\w*|rap(?:e|ed|es|ing|ist|ists)|ravish\w*|incest\w*|fornicat\w*|adulter\w*|harlot[s]?|prostitut\w*|whore[s]?|brothel[s]?|concubine[s]?|lust(?:s|ed|ful)?|lewd\w*|obscen\w*|indecen\w*|naked(?:ness)?|nude|defil(?:e|ed|es|ing)|sexual\w*|sodom\w*|eunuch[s]?|castrat\w*|emasculat\w*|murder\w*|kill(?:s|ed|ing)?|slay|slain|slaughter\w*|massacre[sd]?|butcher\w*|behead\w*|decapitat\w*|crucif(?:y|ied|ies|ixion)|tortur\w*|mutilat\w*|dismember\w*|impal(?:e|ed|es)|stab(?:s|bed|bing)?|strangl\w*|flog\w*|scourg\w*|bludgeon\w*|throttl\w*|stoned|stoning|drown\w*|corpse[s]?|carcass\w*|maggot[s]?|vomit\w*|dung|filth\w*|excrement\w*|urine|semen|menstrua\w*|genital\w*|testicl\w*|penis|sperm|bowels?|skulls?|gored|gore|violen\w*|savage\w*|suicid\w*|self[- ]harm\w*|sorcer\w*|witch\w*|soothsay\w*|necromanc\w*|diviner[s]?|divination|drunkard[s]?|drunken\w*|bondservant[s]?|bond-?slave[s]?|bondswoman|bondswomen|bondwoman|bondwomen|handmaid[s]?|maidservant[s]?|servitude|beat(?:s|ing)|miscarr\w*|glutton\w*)\b/i;
 const SHUN_PHRASES = /\b(?:cut\s+(?:off|down|him|her|them)|rip(?:ped|s)?\s+open|dash(?:ed|es)?\s+(?:them|their|the\s+little\s+ones)|hang(?:ed|s|ing)?\s+(?:himself|herself|themselves)|drew\s+(?:his|her|the)\s+sword|put\s+to\s+(?:death|the\s+sword)|burn(?:ed|s|t)?\s+alive|beat(?:en|s)?\s+(?:him|her|them)\s+(?:to\s+death|senseless)|smote|struck\s+(?:him|her|them)\s+down|took\s+(?:his|her|their)\s+(?:own\s+)?life|killed\s+(?:himself|herself|themselves)|eat(?:s|ing)?\s+(?:their|his|her|the)\s+(?:own\s+)?(?:children|sons|daughters)|burn(?:ed|s|t|ing)?\s+(?:their|his|her|the)\s+(?:sons|daughters|children)\s+(?:in|as|to)\s+(?:the\s+)?fire|pass(?:ed|es|ing)?\s+(?:his|her|their)\s+(?:son|daughter|children)\s+through\s+the\s+fire|stone[sd]?\s+(?:him|her|them)|cut\s+(?:his|her|their)\s+(?:own\s+)?throat[s]?|hack(?:ed|s|ing)?\s+(?:him|her|them)\s+to\s+pieces|buy(?:s|ing)?\s+(?:\w+\s+){0,3}(?:servant|slave|maid|handmaid|bondservant)|(?:sell(?:s|ing)?|sold)\s+(?:\w+\s+){0,4}(?:servant|slave|maid|handmaid|bondservant)|str(?:ike|ikes|iking|uck|icken)\s+(?:\w+\s+){0,5}(?:servant|slave)|servant[s]?\s*,?\s*obey|obey\s+(?:\w+\s+){0,3}masters?|male\s+or\s+female\s+servant|hebrew\s+(?:male\s+or\s+female\s+)?servant|unclean\s+spirits?|lie\s+with\s+(?:a|his|her|their|your)\s+\w+|sle(?:pt|ep(?:s|ing)?)\s+with\s+(?:\w+\s+){0,2}(?:a|his|her|their|your|the)\b|lay\s+with\s+(?:\w+\s+){0,3}(?:a|his|her|their|your|the)\b|went\s+in\s+to\s+(?:her|him|his\s+wife)|knew\s+(?:her|his\s+wife)|took\s+(?:\w+\s+){0,2}as\s+(?:a|his)\s+wife)\b/i;
 const shunned = (text) => SHUN_WORDS.test(text) || SHUN_PHRASES.test(text);
-const UPLIFT_WORDS = /\b(?:lov(?:e|es|ed|ing|ingly)|joy(?:ful|fully|s)?|rejoic\w*|peace(?:ful|fully)?|hope[sd]?|hopeful|bless(?:ed|es|ing)?|blessing[s]?|mercy|merciful|kindness|goodness|gracious|grace|favor|favour|compassion\w*|comfort\w*|heal(?:s|ed|ing)?|strength\w*|courage\w*|praise[sd]?|thank\w*|glad(?:ness)?|delight\w*|cheer\w*|light|life|living|shine[s]?|shining|radiant|refuge|shelter|deliver\w*|salvation|savior|saviour|redeem\w*|forgiv\w*|restor\w*|renew\w*|uphold\w*|sustain\w*|lift(?:s|ed|ing)?|exalt\w*|wonder(?:ful|fully)?|glory|glorious|laughter|sing(?:s|ing)?|song[s]?|gentle|gentleness|faithful\w*|abundant\w*|overflow\w*)\b/i;
-const uplifted = (text) => UPLIFT_WORDS.test(text);
+const WARM_MIN = 3;
+const WARM_LEAST = 1200;
+const BRIGHT_MIN = 7;
+const BRIGHT_LEAST = 300;
+const LIFT_TIERS = [
+  [3, /\b(?:lov(?:e|es|ed|ing)|beloved|grace|gracious|mercy|merciful|salvation|savior|saviour|redeem(?:s|er|ed|ing)?|forgiv(?:e|es|en|eness|ing)?|bless(?:ed|es|ing)?|blessing[s]?|compassion|kindness|goodness|faithful(?:ly|ness)?|unfailing|everlasting|eternal)\b/gi],
+  [2, /\b(?:joy(?:ful|fully)?|rejoic(?:e|es|ed|ing)|peace(?:ful|fully)?|hope(?:s|d|ful|fully)?|heal(?:s|ed|ing)?|restor(?:e|es|ed|ing)|renew(?:s|ed|ing)?|comfort(?:s|ed|ing)?|courage(?:ous)?|strength(?:en(?:s|ed|ing)?)?|praise(?:s|d)?|thankful|thanksgiving|delight(?:s|ed|ful)?|glad(?:ness)?|refuge|shelter|satisf(?:y|ies|ied)|uphold(?:s|ing)?|sustain(?:s|ing)?|trust(?:s|ed|ing)?|glorious|glory|laughter|sing(?:s|ing)?|shine(?:s|ing)?|radiant|dawn|light|life|living|gift)\b/gi],
+  [1, /\b(?:rest(?:s|ed|ing)?|safe(?:ty)?|guid(?:e|es|ed|ance)|lead(?:s|ing)?|lamp|morning|spring|rain|water(?:s)?|fountain|bread|feast|vine|harvest|garden|flock|shepherd|path|wisdom|understanding|knowledge|teach(?:es|ing|er)?|instruct(?:s|ion|ed|ing)?|upright|righteous(?:ness)?|good|wonder(?:ful|fully)?|exalt(?:s|ed|ing)?|lift(?:s|ed|ing)?|bounty|plenty|increase(?:s|d)?|flourish(?:es|ing)?|prosper(?:s|ed|ity|ing)?|reward(?:s|ed)?)\b/gi]
+];
+const LIFT_GLUM = /\b(?:wicked(?:ness)?|evil|iniquity|transgression|sin(?:s|ned|ner|ners|ful)?|guilt(?:y)?|ashamed|shame|dishonou?r|angry|anger|wrath|fury|vengeance|curse(?:d|s|ing)?|grief|weep(?:s|ing)?|wept|mourn(?:s|ing)?|sorrow(?:s)?|tears?|cry|cries|cried|crying|lament(?:s|ing)?|anguish|distress|despair|afflict(?:s|ed|ion|ions)?|crushed|broken(?:hearted)?|ruin(?:ed|s)?|desolate|desolation|waste|wasted|devour(?:s|ed|ing)?|destroy(?:s|ed|er|ing)?|abandon(?:s|ed|ing)?|forsak(?:e|en|es|ing)|reject(?:s|ed|ing)?|despis(?:e|ed|es|ing)?|hate(?:s|ed|d|ful|ing)?|enemies|enemy|persecut\w*|slay|slain|death|die|dies|died|dying|kill(?:ed|s)?|fear(?:s|ed|ful)?|afraid|terror|weary|faint(?:s|ed|ing)?|weak(?:ness)?|hunger|famine|sword|plague|pestilence|wilderness|pit|snare|trap|net|bound|prison|chains|captive[s]?|captivity|exile|suffer(?:s|ed|ing)?|suffering|pain(?:s|ful)?|wound(?:s|ed)?|burn(?:s|ed|ing)?|blood|rod|rebuke|chastis\w*|punish\w*|condemn\w*|deprived|forgotten|forget(?:s|ful)?|lost|lose|loses|losing|perish\w*|empty|emptied|void|stripped|denied|refused|bereft)\b/gi;
+const LIFT_NEGATE = /\b(?:no|not|never|nothing|nor|neither|without|none|cannot|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|deprived|lacks?|lacking|forgotten|forgets?|lost|lose|loses|stripped|denied|refused|bereft|emptied|empty|free from|far from)\b(?:\s+[\w\u2019'-]+){0,3}\s*$/i;
+const liftTail = (text, at) => text.slice(Math.max(0, at - 44), at);
+const liftScore = (text) => {
+  let score = 0;
+  for (const [points, re] of LIFT_TIERS) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      if (!LIFT_NEGATE.test(liftTail(text, m.index))) score += points;
+    }
+    re.lastIndex = 0;
+  }
+  LIFT_GLUM.lastIndex = 0;
+  let g;
+  while ((g = LIFT_GLUM.exec(text))) {
+    score += LIFT_NEGATE.test(liftTail(text, g.index)) ? 1 : -2;
+  }
+  LIFT_GLUM.lastIndex = 0;
+  return score;
+};
+const tuneTiers = (hex) => {
+  const count = (t) => pool.reduce((n, v) => n + (v.score >= t ? 1 : 0), 0);
+  let lo = WARM_MIN;
+  let hi = BRIGHT_MIN;
+  while (lo > 1 && count(lo) < WARM_LEAST) lo -= 1;
+  while (hi > lo && count(hi) < BRIGHT_LEAST) hi -= 1;
+  const all = pool.map((_, i) => i);
+  let warm = all.filter((i) => pool[i].score >= lo);
+  let bright = all.filter((i) => pool[i].score >= hi);
+  if (!warm.length) warm = all.slice();
+  if (!bright.length) bright = warm.slice();
+  warmSet = new Set(warm);
+  warmOrder = shuffle(warm.length, hex).map((k) => warm[k]);
+  brightOrder = shuffle(bright.length, hex).map((k) => bright[k]);
+};
 
 const flat = (data) => {
   const list = [];
@@ -174,7 +217,7 @@ const flat = (data) => {
         const key = book.name + '|' + chapter.chapter + '|' + verse.verse;
         if (seen.has(key)) continue;
         seen.add(key);
-        list.push({ book: book.name, chapter: chapter.chapter, verse: verse.verse, text });
+        list.push({ book: book.name, chapter: chapter.chapter, verse: verse.verse, text, score: liftScore(text) });
       }
     }
   }
@@ -286,10 +329,12 @@ const fillBeacons = () => {
 };
 
 let bible = null;
-let order = [];
 let today = 0;
 let todayIndex = 0;
 let dayUsed = false;
+let warmSet = new Set();
+let warmOrder = [];
+let brightOrder = [];
 
 const steps = () => Array.from({ length: STEPS }, (_, k) => pool[(todayIndex + k) % pool.length]);
 
@@ -450,6 +495,15 @@ const reveal = (node) => {
   if (box.top < 0 || box.top > window.innerHeight - 120) {
     node.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   }
+};
+const landOn = (node, centre) => {
+  if (!node) return;
+  const box = node.getBoundingClientRect();
+  const page = window.scrollY + box.top;
+  const top = centre
+    ? page - Math.max(14, (window.innerHeight - box.height) / 2)
+    : page - 14;
+  window.scrollTo({ top: Math.max(0, Math.round(top)), behavior: centre && !calm ? 'smooth' : 'auto' });
 };
 
 const topBtn = el('button', 'totop', '\u2191');
@@ -1589,7 +1643,7 @@ const chapterView = (stage, bookName, chapterNo, seatVerse) => {
       if (isMarked(ref.b, ref.c, ref.v)) release();
       else prime();
     });
-    line.append(num, el('span', 'vtext', v.text), box);
+    line.append(num, el('span', '', v.text), box);
     if (isMarked(ref.b, ref.c, ref.v)) hold(markOf(ref.b, ref.c, ref.v));
     reader.append(line);
   }
@@ -1670,8 +1724,8 @@ const bibleTo = (view) => {
   else if (view.mode === 'gathered') gatheredView(stage);
   else shelfView(stage);
   const seat = view.seat ? stage.querySelector('.line.seat') : null;
-  if (seat) seat.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
-  else reveal(stage);
+  if (seat) landOn(seat, true);
+  else landOn(stage, false);
 };
 
 const readToday = () => {
@@ -1882,16 +1936,11 @@ const openLedger = () => {
 };
 
 const refreshVerse = () => {
-  if (dayUsed || !order.length) return;
-  const at = order.indexOf(todayIndex);
-  if (at < 0) return;
-  const reach = Math.min(order.length, 600);
-  let step = 1;
-  let pick = order[(at + step) % order.length];
-  while (step < reach && !uplifted(pool[pick].text)) {
-    step++;
-    pick = order[(at + step) % order.length];
-  }
+  if (dayUsed || !brightOrder.length) return;
+  const at = ((today % brightOrder.length) + brightOrder.length) % brightOrder.length;
+  const want = brightOrder[at];
+  const pick = want === todayIndex ? brightOrder.find((i) => i !== todayIndex) : want;
+  if (pick === undefined || pick === todayIndex) return;
   todayIndex = pick;
   dayUsed = true;
   write('day', { n: today, i: todayIndex, r: true });
@@ -1933,14 +1982,14 @@ const start = async () => {
     if (data.translation) $('translation').textContent = String(data.translation).split(': ').pop();
     pool = flat(data);
     if (pool.length < 100) throw new Error('The text is too thin to draw from.');
-    order = shuffle(pool.length, seed);
+    tuneTiers(seed);
     today = dayNumber();
     const held = read('day', isDay, null);
-    if (held && held.n === today && held.i < pool.length) {
+    if (held && held.n === today && held.i < pool.length && warmSet.has(held.i)) {
       todayIndex = held.i;
       dayUsed = !!held.r;
     } else {
-      todayIndex = order[((today % pool.length) + pool.length) % pool.length];
+      todayIndex = warmOrder[((today % warmOrder.length) + warmOrder.length) % warmOrder.length];
       dayUsed = false;
       write('day', { n: today, i: todayIndex, r: false });
     }

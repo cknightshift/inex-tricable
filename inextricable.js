@@ -7,7 +7,7 @@ const el = (tag, cls, text) => {
 };
 
 const EXCLUDED_BOOKS = new Set(['Numbers', 'Leviticus']);
-const EXCLUDED_CHAPTERS = new Set(['Exodus|21', 'Exodus|22', 'Exodus|23', 'Genesis|19', 'Judges|19', '2 Samuel|13', 'Deuteronomy|21', 'Deuteronomy|22', 'Deuteronomy|23', 'Deuteronomy|24', 'Deuteronomy|25']);
+const EXCLUDED_CHAPTERS = new Set(['Exodus|21', 'Exodus|22', 'Exodus|23', 'Genesis|19', 'Genesis|38', 'Judges|19', '2 Samuel|13', 'Deuteronomy|21', 'Deuteronomy|22', 'Deuteronomy|23', 'Deuteronomy|24', 'Deuteronomy|25']);
 const MAX_VERSE = 400;
 const MIN_VERSE = 25;
 const MIN_WORDS = 8;
@@ -151,8 +151,10 @@ const verified = (text) => {
 };
 
 const SHUN_WORDS = /\b(?:abus(?:e|ed|es|er|ers|ing|ive)|abduct\w*|assault\w*|assail\w*|batter(?:ed|s|ing)?|beaten|brutal\w*|bully|bullies|bullying|cruel\w*|enslav\w*|slavery|slave[s]?|harass\w*|kidnap\w*|molest\w*|traffick\w*|rap(?:e|ed|es|ing|ist|ists)|ravish\w*|incest\w*|fornicat\w*|adulter\w*|harlot[s]?|prostitut\w*|whore[s]?|brothel[s]?|concubine[s]?|lust(?:s|ed|ful)?|lewd\w*|obscen\w*|indecen\w*|naked(?:ness)?|nude|defil(?:e|ed|es|ing)|sexual\w*|sodom\w*|eunuch[s]?|castrat\w*|emasculat\w*|murder\w*|kill(?:s|ed|ing)?|slay|slain|slaughter\w*|massacre[sd]?|butcher\w*|behead\w*|decapitat\w*|crucif(?:y|ied|ies|ixion)|tortur\w*|mutilat\w*|dismember\w*|impal(?:e|ed|es)|stab(?:s|bed|bing)?|strangl\w*|flog\w*|scourg\w*|bludgeon\w*|throttl\w*|stoned|stoning|drown\w*|corpse[s]?|carcass\w*|maggot[s]?|vomit\w*|dung|filth\w*|excrement\w*|urine|semen|menstrua\w*|genital\w*|testicl\w*|penis|sperm|bowels?|skulls?|gored|gore|violen\w*|savage\w*|suicid\w*|self[- ]harm\w*|sorcer\w*|witch\w*|soothsay\w*|necromanc\w*|diviner[s]?|divination|drunkard[s]?|drunken\w*|bondservant[s]?|bond-?slave[s]?|bondswoman|bondswomen|bondwoman|bondwomen|handmaid[s]?|maidservant[s]?|servitude|beat(?:s|ing)|miscarr\w*|glutton\w*)\b/i;
-const SHUN_PHRASES = /\b(?:cut\s+(?:off|down|him|her|them)|rip(?:ped|s)?\s+open|dash(?:ed|es)?\s+(?:them|their|the\s+little\s+ones)|hang(?:ed|s|ing)?\s+(?:himself|herself|themselves)|drew\s+(?:his|her|the)\s+sword|put\s+to\s+(?:death|the\s+sword)|burn(?:ed|s|t)?\s+alive|beat(?:en|s)?\s+(?:him|her|them)\s+(?:to\s+death|senseless)|smote|struck\s+(?:him|her|them)\s+down|took\s+(?:his|her|their)\s+(?:own\s+)?life|killed\s+(?:himself|herself|themselves)|eat(?:s|ing)?\s+(?:their|his|her|the)\s+(?:own\s+)?(?:children|sons|daughters)|burn(?:ed|s|t|ing)?\s+(?:their|his|her|the)\s+(?:sons|daughters|children)\s+(?:in|as|to)\s+(?:the\s+)?fire|pass(?:ed|es|ing)?\s+(?:his|her|their)\s+(?:son|daughter|children)\s+through\s+the\s+fire|stone[sd]?\s+(?:him|her|them)|cut\s+(?:his|her|their)\s+(?:own\s+)?throat[s]?|hack(?:ed|s|ing)?\s+(?:him|her|them)\s+to\s+pieces|buy(?:s|ing)?\s+(?:\w+\s+){0,3}(?:servant|slave|maid|handmaid|bondservant)|(?:sell(?:s|ing)?|sold)\s+(?:\w+\s+){0,4}(?:servant|slave|maid|handmaid|bondservant)|str(?:ike|ikes|iking|uck|icken)\s+(?:\w+\s+){0,5}(?:servant|slave)|servant[s]?\s*,?\s*obey|obey\s+(?:\w+\s+){0,3}masters?|male\s+or\s+female\s+servant|hebrew\s+(?:male\s+or\s+female\s+)?servant|unclean\s+spirits?|lie\s+with\s+(?:a|his|her|their|your)\s+\w+)\b/i;
+const SHUN_PHRASES = /\b(?:cut\s+(?:off|down|him|her|them)|rip(?:ped|s)?\s+open|dash(?:ed|es)?\s+(?:them|their|the\s+little\s+ones)|hang(?:ed|s|ing)?\s+(?:himself|herself|themselves)|drew\s+(?:his|her|the)\s+sword|put\s+to\s+(?:death|the\s+sword)|burn(?:ed|s|t)?\s+alive|beat(?:en|s)?\s+(?:him|her|them)\s+(?:to\s+death|senseless)|smote|struck\s+(?:him|her|them)\s+down|took\s+(?:his|her|their)\s+(?:own\s+)?life|killed\s+(?:himself|herself|themselves)|eat(?:s|ing)?\s+(?:their|his|her|the)\s+(?:own\s+)?(?:children|sons|daughters)|burn(?:ed|s|t|ing)?\s+(?:their|his|her|the)\s+(?:sons|daughters|children)\s+(?:in|as|to)\s+(?:the\s+)?fire|pass(?:ed|es|ing)?\s+(?:his|her|their)\s+(?:son|daughter|children)\s+through\s+the\s+fire|stone[sd]?\s+(?:him|her|them)|cut\s+(?:his|her|their)\s+(?:own\s+)?throat[s]?|hack(?:ed|s|ing)?\s+(?:him|her|them)\s+to\s+pieces|buy(?:s|ing)?\s+(?:\w+\s+){0,3}(?:servant|slave|maid|handmaid|bondservant)|(?:sell(?:s|ing)?|sold)\s+(?:\w+\s+){0,4}(?:servant|slave|maid|handmaid|bondservant)|str(?:ike|ikes|iking|uck|icken)\s+(?:\w+\s+){0,5}(?:servant|slave)|servant[s]?\s*,?\s*obey|obey\s+(?:\w+\s+){0,3}masters?|male\s+or\s+female\s+servant|hebrew\s+(?:male\s+or\s+female\s+)?servant|unclean\s+spirits?|lie\s+with\s+(?:a|his|her|their|your)\s+\w+|sle(?:pt|ep(?:s|ing)?)\s+with\s+(?:\w+\s+){0,2}(?:a|his|her|their|your|the)\b|lay\s+with\s+(?:\w+\s+){0,3}(?:a|his|her|their|your|the)\b|went\s+in\s+to\s+(?:her|him|his\s+wife)|knew\s+(?:her|his\s+wife)|took\s+(?:\w+\s+){0,2}as\s+(?:a|his)\s+wife)\b/i;
 const shunned = (text) => SHUN_WORDS.test(text) || SHUN_PHRASES.test(text);
+const UPLIFT_WORDS = /\b(?:lov(?:e|es|ed|ing|ingly)|joy(?:ful|fully|s)?|rejoic\w*|peace(?:ful|fully)?|hope[sd]?|hopeful|bless(?:ed|es|ing)?|blessing[s]?|mercy|merciful|kindness|goodness|gracious|grace|favor|favour|compassion\w*|comfort\w*|heal(?:s|ed|ing)?|strength\w*|courage\w*|praise[sd]?|thank\w*|glad(?:ness)?|delight\w*|cheer\w*|light|life|living|shine[s]?|shining|radiant|refuge|shelter|deliver\w*|salvation|savior|saviour|redeem\w*|forgiv\w*|restor\w*|renew\w*|uphold\w*|sustain\w*|lift(?:s|ed|ing)?|exalt\w*|wonder(?:ful|fully)?|glory|glorious|laughter|sing(?:s|ing)?|song[s]?|gentle|gentleness|faithful\w*|abundant\w*|overflow\w*)\b/i;
+const uplifted = (text) => UPLIFT_WORDS.test(text);
 
 const flat = (data) => {
   const list = [];
@@ -1129,7 +1131,7 @@ const renderWalk = () => {
     for (let i = 1; i <= STEPS; i++) ring.append(el('span', 'pilgrim-dot' + (GRACES.includes(i) ? ' grace' : '')));
     done.append(ring);
     done.append(el('p', '', 'Twelve verses typed. ' + GRACES.length + ' crossings made. Every step of the way was walked in the Light.'));
-    done.append(el('p', '', 'A fresh pilgrimage begins with tomorrow\'s lamp.'));
+    done.append(el('p', '', 'A fresh pilgrimage begins with tomorrow\'s Light.'));
     const row = el('div', 'choices');
     const again = el('button', 'ghost', 'Walk it again');
     again.type = 'button';
@@ -1312,8 +1314,7 @@ const resumeTo = () => {
 
 const FACES = [
   ['Serif', 'Georgia,"Times New Roman","Noto Serif",serif'],
-  ['Sans', 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif'],
-  ['Mono', 'ui-monospace,"SFMono-Regular",Menlo,Consolas,"Roboto Mono",monospace']
+  ['Sans', 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif']
 ];
 const SIZES = ['clamp(18px,2.1vw,21px)', 'clamp(20px,2.4vw,25px)', 'clamp(23px,2.8vw,29px)'];
 const typePref = read('type', isType, { face: 0, size: 0 });
@@ -1481,11 +1482,23 @@ const shelfView = (stage) => {
   head.append(open);
   stage.append(head);
   const left = placeRef();
-  if (left) {
-    const resume = el('button', 'pick', 'Continue reading · ' + left);
-    resume.type = 'button';
-    resume.addEventListener('click', () => bibleTo(resumeTo()));
-    stage.append(resume);
+  const lit = todayVerse();
+  const todayRef = lit ? lit.book + ' ' + lit.chapter : '';
+  if (left || (lit && left !== todayRef)) {
+    const row = el('div', 'resumes');
+    if (left) {
+      const resume = el('button', 'pick', 'Continue reading · ' + left);
+      resume.type = 'button';
+      resume.addEventListener('click', () => bibleTo(resumeTo()));
+      row.append(resume);
+    }
+    if (lit && left !== todayRef) {
+      const jump = el('button', 'ghost small', "Today's verse · " + todayRef);
+      jump.type = 'button';
+      jump.addEventListener('click', () => bibleTo({ mode: 'chapter', book: lit.book, chapter: lit.chapter, seat: lit.verse }));
+      row.append(jump);
+    }
+    stage.append(row);
   }
   stage.append(el('p', 'say', 'Tap a book to open it — the longer the book, the wider its tile.'));
   if (split > 0) {
@@ -1515,7 +1528,7 @@ const bookView = (stage, name) => {
   stage.append(head, ribbon);
 };
 
-const chapterView = (stage, bookName, chapterNo) => {
+const chapterView = (stage, bookName, chapterNo, seatVerse) => {
   const book = findBook(bookName);
   const ch = findChapter(book, chapterNo);
   if (!book || !ch) return shelfView(stage);
@@ -1525,13 +1538,13 @@ const chapterView = (stage, bookName, chapterNo) => {
   back.type = 'button';
   back.addEventListener('click', () => bibleTo({ mode: 'book', book: bookName }));
   head.append(back, el('b', '', bookName + ' ' + ch.chapter));
-  if (lit && lit.book === bookName && lit.chapter === ch.chapter) head.append(el('span', 'ref', 'The lamp is here'));
+  if (lit && lit.book === bookName && lit.chapter === ch.chapter) head.append(el('span', 'ref', 'The Light is here'));
   const reader = el('div', 'reader');
   applyType(reader);
   stage.append(head, el('p', 'hint', 'Tap a verse number to save it.'), typeBar(reader));
   for (const v of ch.verses || []) {
     const ref = { b: bookName, c: ch.chapter, v: v.verse };
-    const line = el('p', 'line' + (lit && lit.book === bookName && lit.chapter === ch.chapter && lit.verse === v.verse ? ' today' : ''));
+    const line = el('p', 'line' + (lit && lit.book === bookName && lit.chapter === ch.chapter && lit.verse === v.verse ? ' today' : '') + (v.verse === seatVerse ? ' seat' : ''));
     const num = el('button', 'vnum', String(v.verse));
     num.type = 'button';
     const box = el('span', 'namebox');
@@ -1576,7 +1589,7 @@ const chapterView = (stage, bookName, chapterNo) => {
     prev.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at - 1].chapter }));
     foot.append(prev);
   }
-  if (at >= 0 && at < book.chapters.length - 1) {
+      if (at >= 0 && at < book.chapters.length - 1) {
     const next = el('button', 'ghost small', bookName + ' ' + book.chapters[at + 1].chapter);
     next.type = 'button';
     next.addEventListener('click', () => bibleTo({ mode: 'chapter', book: bookName, chapter: book.chapters[at + 1].chapter }));
@@ -1603,8 +1616,12 @@ const gatheredView = (stage) => {
     const top = el('div', 'mark-head');
     const jump = el('button', 'ref mark-ref', refOf(item));
     jump.type = 'button';
-    jump.addEventListener('click', () => bibleTo({ mode: 'chapter', book: item.b, chapter: item.c }));
-    const drop = el('button', 'ghost small', 'Release');
+    jump.addEventListener('click', () => bibleTo({ mode: 'chapter', book: item.b, chapter: item.c, seat: item.v }));
+    const acts = el('div', 'mark-acts');
+    const readOn = el('button', 'ghost small', 'Read on');
+    readOn.type = 'button';
+    readOn.addEventListener('click', () => bibleTo({ mode: 'chapter', book: item.b, chapter: item.c, seat: item.v }));
+    const drop = el('button', 'ghost small drop', 'Release');
     drop.type = 'button';
     drop.addEventListener('click', () => {
       const i = marks.indexOf(item);
@@ -1612,7 +1629,8 @@ const gatheredView = (stage) => {
       saveMarks();
       bibleTo({ mode: 'gathered' });
     });
-    top.append(jump, drop);
+    acts.append(readOn, drop);
+    top.append(jump, acts);
     card.append(top);
     const v = verseAt(item.b, item.c, item.v);
     if (v) card.append(el('p', 'mark-text', v.text));
@@ -1636,10 +1654,10 @@ const bibleTo = (view) => {
     savePlace();
   }
   if (view.mode === 'book') bookView(stage, view.book);
-  else if (view.mode === 'chapter') chapterView(stage, view.book, view.chapter);
+  else if (view.mode === 'chapter') chapterView(stage, view.book, view.chapter, view.seat || 0);
   else if (view.mode === 'gathered') gatheredView(stage);
   else shelfView(stage);
-  const seat = view.seat ? stage.querySelector('.line.today') : null;
+  const seat = view.seat ? stage.querySelector('.line.seat') : null;
   if (seat) seat.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
   else reveal(stage);
 };
@@ -1652,7 +1670,7 @@ const readToday = () => {
   sighting = null;
   door = 'bible';
   paintDoors();
-  bibleTo({ mode: 'chapter', book: verse.book, chapter: verse.chapter, seat: true });
+  bibleTo({ mode: 'chapter', book: verse.book, chapter: verse.chapter, seat: verse.verse });
 };
 
 const renderBible = () => {
@@ -1840,15 +1858,13 @@ const openLedger = () => {
   pay.append(typing, orbs);
   body.append(pay);
 
-  const coach = (parts) => {
-    const p = el('p', 'coach');
-    for (const part of parts) p.append(Array.isArray(part) ? el('b', '', part[0]) : part);
-    body.append(p);
-  };
+  const credo = el('div', 'credo');
   const creed = el('p', 'creed');
   creed.append(el('i', '', 'Choose'), ' the Light. ', el('i', '', 'Follow'), ' the Light. ', el('i', '', 'Love'), ' the Light.');
-  body.append(creed);
-  coach([['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']);
+  const creedNote = el('p', 'creed-note');
+  for (const part of [['Every verse typed', ''], ' and ', ['every orb gathered', ''], ' adds to your Light — and Light, once earned, is ', ['never taken away', ''], '.']) creedNote.append(Array.isArray(part) ? el('b', '', part[0]) : part);
+  credo.append(creed, creedNote);
+  body.append(credo);
   if (arcadeHold) arcadeHold(true);
   if (!dlg.open) dlg.showModal();
 };
@@ -1857,7 +1873,14 @@ const refreshVerse = () => {
   if (dayUsed || !order.length) return;
   const at = order.indexOf(todayIndex);
   if (at < 0) return;
-  todayIndex = order[(at + 1) % order.length];
+  const reach = Math.min(order.length, 600);
+  let step = 1;
+  let pick = order[(at + step) % order.length];
+  while (step < reach && !uplifted(pool[pick].text)) {
+    step++;
+    pick = order[(at + step) % order.length];
+  }
+  todayIndex = pick;
   dayUsed = true;
   write('day', { n: today, i: todayIndex, r: true });
   paintVerse();

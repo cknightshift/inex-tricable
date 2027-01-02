@@ -105,7 +105,7 @@ const isLight = (v) => v && isInt(v.total) && v.total >= 0 && v.total <= MAX_LIG
 const isTier = (v) => v && isInt(v.sol) && v.sol >= 0 && isInt(v.flawless) && v.flawless >= 0 && isNum(v.wpm);
 const isTally = (v) => v && isInt(v.runs) && v.runs >= 0 && isInt(v.flawless) && v.flawless >= 0 && isInt(v.chars) && v.chars >= 0 && isNum(v.ms) && (v.orbs === undefined || (isInt(v.orbs) && v.orbs >= 0)) && (v.bolts === undefined || (isInt(v.bolts) && v.bolts >= 0)) && (v.tier === undefined || isTier(v.tier));
 const isBeacons = (v) => Array.isArray(v) && v.length <= MAX_BEACONS && v.every((b) => b && isInt(b.n) && b.n >= 1 && isInt(b.sol) && b.sol >= 0 && isInt(b.flawless) && b.flawless >= 0 && isNum(b.wpm));
-const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
+const isWalk = (v) => v && isInt(v.day) && isInt(v.step) && v.step >= 0 && v.step <= STEPS && (v.skips === undefined || (isInt(v.skips) && v.skips >= 0 && v.skips <= GRACES.length)) && (v.stage === 'type' || v.stage === 'way' || v.stage === 'check' || (v.stage === 'done' && v.step === STEPS));
 const isMarks = (v) => Array.isArray(v) && v.every((m) => m && typeof m.b === 'string' && m.b.length > 0 && m.b.length <= 80 && isInt(m.c) && m.c >= 0 && isInt(m.v) && m.v >= 0);
 const isType = (v) => v && isInt(v.face) && v.face >= 0 && isInt(v.size) && v.size >= 0;
 const isDay = (v) => v && isInt(v.n) && isInt(v.i) && v.i >= 0 && (v.r === undefined || typeof v.r === 'boolean');
@@ -1184,7 +1184,10 @@ const renderWalk = () => {
     const ring = el('div', 'pilgrim-ring');
     for (let i = 1; i <= STEPS; i++) ring.append(el('span', 'pilgrim-dot' + (GRACES.includes(i) ? ' grace' : '')));
     done.append(ring);
-    done.append(el('p', '', 'Twelve verses typed. ' + GRACES.length + ' crossings made. Every step of the way was walked in the Light.'));
+    const skipped = walk.skips || 0;
+    const crossed = GRACES.length - skipped;
+    const made = skipped ? crossed + ' crossings made, ' + skipped + ' skipped.' : crossed + ' crossings made.';
+    done.append(el('p', '', 'Twelve verses typed. ' + made + ' Every step of the way was walked in the Light.'));
     done.append(el('p', '', 'A fresh pilgrimage begins with tomorrow\'s Light.'));
     const row = el('div', 'choices');
     const again = el('button', 'ghost', 'Walk it again');
@@ -1226,12 +1229,13 @@ const renderWalk = () => {
       });
     });
   } else if (walk.stage === 'way' && GRACES.includes(walk.step + 1)) {
-    const onward = () => {
+    const onward = (skipped) => {
+      if (skipped) walk.skips = (walk.skips || 0) + 1;
       walk.stage = 'check';
       saveWalk();
       renderWalk();
     };
-    arcadeGame(slot, GRACES.indexOf(walk.step + 1) + 1, onward, onward);
+    arcadeGame(slot, GRACES.indexOf(walk.step + 1) + 1, () => onward(false), () => onward(true));
   } else {
     const check = el('div', 'checkpoint');
     const left = STEPS - walk.step - 1;
